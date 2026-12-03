@@ -334,8 +334,9 @@ struct NoctFeaturedFrame<S: Shape>: ViewModifier {
                     .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    // Para verilen öne çıkarma açıkça "Reklam" olarak etiketlenir (yuvarlak avatar ve harita işaretleri hariç)
-                    if label && !(shape is Circle) && !(shape is TicketShape) {
+                    // Para verilen öne çıkarma açıkça "Reklam" olarak etiketlenir (yuvarlak avatar ve harita işaretleri hariç;
+                    // onlara dokununca açılan kart / sayfa etiketi taşır). Profil biletleri (TicketShape) de etiketlenir.
+                    if label && !(shape is Circle) {
                         Text("Promoted").font(.noct(9, .heavy)).kerning(0.6).textCase(.uppercase)
                             .foregroundColor(.white).padding(.horizontal, 6).padding(.vertical, 3)
                             .background(Color.black.opacity(0.55), in: Capsule())
