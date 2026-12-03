@@ -464,6 +464,11 @@ service cloud.firestore {
     // ---------------------------------------------------------------
     // İŞLETMELER (harita herkese açık)
     // ---------------------------------------------------------------
+    // Mekân dizini (şehir başına mekân sayısı, bölgesel yükleme hazır mı): sadece sunucu yazar
+    match /meta/venueIndex {
+      allow read: if true;
+    }
+
     match /businesses/{bizId} {
       allow read: if true;
       // Yeni mekânı sadece admin açar (başvuru onaylanınca)
@@ -476,7 +481,8 @@ service cloud.firestore {
         || (rankIn(resource.data, request.auth.uid) >= 3
             && !changed().hasAny(['featuredEvents', 'featuredUntil', 'isPublic', 'heat', 'heatHist', 'osmRef', 'wikidata', 'ownerId', 'team', 'teamIds', 'teamInvites', 'invitedIds', 'teamChange', 'vibe', 'vibeTouch', 'rsvp', 'rsvpTouch', 'visitors', 'checkInTotal', 'checkInHours',
                                   'followerCount', 'viewCount', 'ticketClicks',
-                                  'coordinateLat', 'coordinateLon', 'country', 'province', 'district'])
+                                  'coordinateLat', 'coordinateLon', 'country', 'province', 'district', 'cell'])
+            // (nameLower: arama anahtarı; uygulama ad kaydında yazar, worker saatlik düzeltir)
             // Adres sadece Noct onayıyla değişir (venueChanges)
             && request.resource.data.get('details', {}).get('address', '') == resource.data.get('details', {}).get('address', ''))
         // Etkinlik müdürü: sadece etkinlikler

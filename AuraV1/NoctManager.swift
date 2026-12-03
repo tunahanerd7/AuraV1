@@ -16,7 +16,7 @@ import GoogleSignIn
 class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     // MARK: - PRIVATE PROPERTIES
     private let locationManager = CLLocationManager()
-    private let db = Firestore.firestore()
+    let db = Firestore.firestore()
     private let auth = Auth.auth()
     
     // Timerlar
@@ -27,7 +27,6 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     
     // Firestore dinleyicileri (tekrar tekrar eklenmesin diye saklıyoruz)
     private var userListener: ListenerRegistration?
-    private var businessesListener: ListenerRegistration?
     private var radarListener: ListenerRegistration?
     private var radarFriendListeners: [ListenerRegistration] = []
     private var radarRaw: [String: [(String, [String: Any])]] = [:]
@@ -117,7 +116,17 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     var localCache: (key: String, spots: [NoctSpot], radiusKm: Int)?   // Bugün için yakın mekânlar (önbellek)
     @Published var adminFeatureRequests: [FeatureRequest] = []
     @Published var placeStatus = ""   // admin: kaç yer geldi / hata
-    private var realSpots: [NoctSpot] = []
+    var realSpots: [NoctSpot] = []
+    // Bölgeye göre mekân yükleme (NoctVenueLoad.swift)
+    var venueLoadMode: NoctVenueLoadMode = .notStarted
+    var venueIndexProvinces: [String: Int] = [:]
+    var loadedVenueCells: Set<String> = []
+    var loadedVenueProvinces: Set<String> = []
+    var requestedVenueIds: Set<String> = []
+    var venueSources: [String: [String: [String: Any]]] = [:]
+    var venueListeners: [String: ListenerRegistration] = [:]
+    var venueRebuildToken = 0
+    var venueSearchTask: Task<Void, Never>?
     /// Sunucudan gelen mekânları haritaya yayınla
     func publishSpots() { activeHotspots = realSpots }
     @Published var visibleSpots: [NoctSpot] = []
@@ -149,7 +158,15 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// Yan yana mekânlar: hangisinde olduğunu kullanıcıya sor
     @Published var checkInChoices: [NoctSpot] = []
     /// Paylaşılan linkle açılacak ekran
-    @Published var deepLink: NoctLink?
+    @Published var deepLink: NoctLink? {
+        didSet {
+            // Bağlantıdaki mekân başka şehirde olabilir: yüklü değilse getir
+            switch deepLink {
+            case .venue(let v), .share(let v), .event(let v, _), .reservation(let v, _): ensureVenuesLoaded([v])
+            default: break
+            }
+        }
+    }
     /// Güvenli gece: benim paylaşımım ve benimle paylaşanlar
     @Published var mySafety: SafetyShare?
     @Published var watchingSafety: [SafetyShare] = []
@@ -270,6 +287,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     // Kullanıcıya özel tüm dinleyicileri kapat (çıkış yapınca / hesap değişince)
     private func detachUserListeners() {
         userListener?.remove(); userListener = nil
+        stopVenueListeners()
         stopRadarListening()
         matchesListener?.remove(); matchesListener = nil
         plansListener?.remove(); plansListener = nil
@@ -532,6 +550,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                     let isFirstLoad = (self.listenedUid != uid)
                     
                     self.currentUser = user
+                    self.ensureVenuesLoaded(user.followedVenues ?? [])
                     // Gizli moddayken bulunduğum mekân sunucuya yazılmaz, sadece bu telefonda tutulur
                     self.syncCurrentVenue(from: user)
                     self.isGuest = false
@@ -1442,6 +1461,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // Bölgedeki mekânlar + otomatik gelen kamuya açık alanlar (hepsi aynı listede)
         self.visibleSpots = (self.activeHotspots + self.osmSpots).filter { $0.lat >= minLat && $0.lat <= maxLat && $0.lon >= minLon && $0.lon <= maxLon }
         loadPublicPlaces(region: region)
+        loadVenuesForMap(region: region)
     }
     
     func addNoctPoints(amount: Int) {
@@ -1838,6 +1858,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             setAppPresence(true)
         }
         if isFirstFix { prefetchPublicPlaces(around: loc.coordinate) }
+        loadVenuesAround(loc.coordinate)
         publishLocationIfNeeded(loc)
         
         // Check-in sadece giriş yapmış kullanıcılar için
@@ -2176,7 +2197,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard !cleanName.isEmpty else { return String(localized: "Venue name can't be empty.") }
         guard let detailDict = try? Firestore.Encoder().encode(details) else { return String(localized: "Could not save. Please try again.") }
         guard !NoctFilter.hasObjectionable(cleanName) else { return String(localized: "This name contains words that aren't allowed on Noct.") }
-        var data: [String: Any] = ["name": cleanName, "instagram": instagram, "tags": tags.map { NoctFilter.clean($0) }, "musicStyle": musicStyle, "details": detailDict]
+        var data: [String: Any] = ["name": cleanName, "nameLower": NoctVenueCell.nameKey(cleanName), "instagram": instagram, "tags": tags.map { NoctFilter.clean($0) }, "musicStyle": musicStyle, "details": detailDict]
         if var det = data["details"] as? [String: Any], let about = det["about"] as? String { det["about"] = NoctFilter.clean(about); data["details"] = det }
         if let l = logo { data["logoBase64"] = l }
         // Adres haritadan değiştirildiyse: mekânın yeri ve il / ilçe bilgisi de güncellenir
@@ -2565,31 +2586,17 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             .sorted { $0.event.startTime < $1.event.startTime }
     }
     
-    func fetchGlobalMapData() {
-        listenToCreators()
-        // Bir kez dinlemek yeterli; Firestore zaten canlı güncelliyor
-        guard businessesListener == nil else { return }
-        businessesListener = db.collection("businesses").addSnapshotListener { [weak self] snapshot, _ in
-            guard let docs = snapshot?.documents else { return }
-            // Çözme işi arka planda yapılır; ekran donmaz
-            let raw = NoctRawDocs(items: docs.map { $0.data() })
-            Task.detached(priority: .userInitiated) {
-                let decoder = Firestore.Decoder()
-                var bizs: [BusinessProfile] = []
-                var spots: [NoctSpot] = []
-                for d in raw.items {
-                    if let biz = try? decoder.decode(BusinessProfile.self, from: d) { bizs.append(biz); spots.append(NoctSpot(fromBusiness: biz)) }
-                    else if let s = try? decoder.decode(NoctSpot.self, from: d) { spots.append(s) }
-                }
-                let result = NoctDecodedVenues(bizs: bizs, spots: spots)
-                await MainActor.run { [weak self] in
-                    guard let self = self else { return }
-                    self.realSpots = result.spots
-                    self.publishSpots()
-                    self.allBusinesses = result.bizs
-                    self.refreshMyVenues()
-                }
-            }
+    /// Çözülen mekânları yayınla (bölgesel ya da tüm liste)
+    func applyDecodedVenues(_ result: NoctDecodedVenues) {
+        realSpots = result.spots
+        publishSpots()
+        allBusinesses = result.bizs
+        refreshMyVenues()
+        // Haritada bakılan bölgedeki işaretler de yenilensin
+        if let r = lastMapRegion {
+            let a = r.center.latitude - r.span.latitudeDelta / 2, b = r.center.latitude + r.span.latitudeDelta / 2
+            let c = r.center.longitude - r.span.longitudeDelta / 2, d = r.center.longitude + r.span.longitudeDelta / 2
+            visibleSpots = (activeHotspots + osmSpots).filter { $0.lat >= a && $0.lat <= b && $0.lon >= c && $0.lon <= d }
         }
     }
     
@@ -2703,6 +2710,16 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // Öne çıkan önce, sonra bu haftanın canlıları
         searchResults = (activeHotspots + osmSpots).filter { $0.name.localizedCaseInsensitiveContains(query) || $0.tags.contains(where: { noctLoc($0).localizedCaseInsensitiveContains(query) || $0.localizedCaseInsensitiveContains(query) }) }
             .sorted { ($0.isFeaturedVenue ? 0 : 1, -$0.heat) < ($1.isFeaturedVenue ? 0 : 1, -$1.heat) }
+        // Yüklü olmayan (başka bölgedeki) mekânlar: yazmayı bitirince sunucuda ada göre ara
+        venueSearchTask?.cancel()
+        venueSearchTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard let self, !Task.isCancelled else { return }
+            await self.searchVenuesOnServer(query)
+            guard !Task.isCancelled else { return }
+            self.searchResults = (self.activeHotspots + self.osmSpots).filter { $0.name.localizedCaseInsensitiveContains(query) || $0.tags.contains(where: { noctLoc($0).localizedCaseInsensitiveContains(query) || $0.localizedCaseInsensitiveContains(query) }) }
+                .sorted { ($0.isFeaturedVenue ? 0 : 1, -$0.heat) < ($1.isFeaturedVenue ? 0 : 1, -$1.heat) }
+        }
     }
     
     func searchAppleMapsForNewVenue(query: String) {
@@ -3236,6 +3253,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let snap = try? await db.collection("businesses").document(s.id).getDocument(),
               let biz = try? snap.data(as: BusinessProfile.self) else { return String(localized: "Couldn't reach Noct. Try again.") }
         if !allBusinesses.contains(where: { $0.id == biz.id }) { allBusinesses.append(biz) }
+        if let raw = snap.data() { venueSources["extra", default: [:]][biz.id] = raw }
         var spot = NoctSpot(fromBusiness: biz)
         if spot.img.isEmpty { spot.img = s.img; spot.photoCredit = s.photoCredit }
         if !realSpots.contains(where: { $0.id == spot.id }) { realSpots.append(spot) }
@@ -3575,6 +3593,8 @@ extension NoctManager {
 
     func recomputeFriends() {
         let ids = Set(listenedFriendIds)
+        // Arkadaşlarımın bulunduğu mekânlar başka şehirde olabilir
+        ensureVenuesLoaded(friendPresence.values.compactMap { $0["currentVenueId"] as? String })
         friends = friendsByChunk.values.flatMap { $0 }
             .filter { ids.contains($0.id) && !blockedByIds.contains($0.id) }
             .map { base in

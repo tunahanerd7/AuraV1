@@ -23,6 +23,11 @@ enum NoctAreas {
             count[s.areaProvince, default: 0] += 1
         }
         for (c, ds) in fallback { map[c, default: []].formUnion(ds) }
+        // Henüz yüklenmemiş şehirler de listede olsun (worker'ın yazdığı şehir dizini)
+        for (c, n) in manager.venueIndexProvinces where !c.isEmpty {
+            if map[c] == nil { map[c] = [] }
+            count[c] = max(count[c] ?? 0, n)
+        }
         return map.map { (city: $0.key, districts: $0.value.filter { !$0.isEmpty }.sorted()) }
             .sorted { (count[$0.city] ?? 0, $1.city) > (count[$1.city] ?? 0, $0.city) }
     }
@@ -48,7 +53,7 @@ struct AreaPicker: View {
                 HStack(spacing: 8) {
                     ForEach(opts, id: \.city) { o in
                         let has = selected.contains { $0.hasPrefix(o.city + "|") }
-                        Button(action: { withAnimation { city = o.city } }) {
+                        Button(action: { manager.loadVenueProvinces([o.city]); withAnimation { city = o.city } }) {
                             Text(o.city).font(.subheadline).bold()
                                 .padding(.horizontal, 14).frame(height: 36)
                                 .background(city == o.city ? AnyShapeStyle(TonightStyle.grad) : AnyShapeStyle(NoctTheme.surface), in: Capsule())
@@ -76,6 +81,7 @@ struct AreaPicker: View {
             if city == nil {
                 city = selected.first.map { String($0.split(separator: "|").first ?? "") } ?? opts.first?.city
             }
+            if let c = city { manager.loadVenueProvinces([c]) }
         }
     }
 

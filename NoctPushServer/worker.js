@@ -77,6 +77,8 @@ const noctWorker = {
   // Saatte bir (Cloudflare → Worker → Settings → Triggers → Cron: "0 * * * *")
   async scheduled(event, env, ctx) {
     ctx.waitUntil(hourlyCleanup(env).then((r) => console.log(JSON.stringify(r))).catch((e) => console.log("cleanup error: " + String((e && e.message) || e))));
+    // Mekân dizini: hücre (cell) ve arama adı (nameLower) alanları + meta/venueIndex (uygulama bölgeye göre yükler)
+    ctx.waitUntil(indexVenues(env).then((r) => console.log(JSON.stringify(r))).catch((e) => console.log("venue index error: " + String((e && e.message) || e))));
     // Her gece (Türkiye 03:00) canlılık seviyelerini hesapla
     if (new Date().getUTCHours() === 0) {
       ctx.waitUntil(computeHeat(env).then((r) => console.log(JSON.stringify(r))).catch((e) => console.log("heat error: " + String((e && e.message) || e))));
@@ -535,6 +537,7 @@ const noctWorker = {
           if (!(await doc(`admins/${sender}`))) return json({ error: "admins only" }, 403);
           const r = /** @type {any} */ (await hourlyCleanup(env));
           try { r.heat = await computeHeat(env); } catch (e) { r.heatError = String((e && e.message) || e); }
+          try { r.venueIndex = await indexVenues(env); } catch (e) { r.venueIndexError = String((e && e.message) || e); }
           return json(r);
         }
         case "brandTeam": {
@@ -2105,4 +2108,41 @@ async function rhythmShare(tok, uid, on) {
   await commitAtomic(tok, [{ update: { name: card, fields: { rhythmShared: fv(true), rhythm90: fv(counts), rhythm90At: fv(new Date()) } },
     updateMask: { fieldPaths: ["rhythmShared", "rhythm90", "rhythm90At"] } }]);
   return { ok: true, shared: true, counts };
+}
+
+
+// ---------- MEKÂN DİZİNİ (bölgeye göre yükleme) ----------
+// Uygulama mekânları "cell" (2°'lik hücre) ve "province" alanına göre sorgular, aramada "nameLower" kullanır.
+// Bu iş saatte bir: eksik / eskimiş alanları doldurur, şehir başına mekân sayısını meta/venueIndex'e yazar.
+// cellsReady: true olunca uygulamalar bölgesel yüklemeye geçer (öncesinde hepsini yükler).
+// Uygulamadaki NoctVenueCell.id / nameKey ile birebir aynı olmalı.
+const venueCell = (lat, lon) => `c${Math.floor(lat / 2)}_${Math.floor(lon / 2)}`;
+const venueNameKey = (n) => String(n || "").trim().toLocaleLowerCase("tr-TR");
+async function indexVenues(env) {
+  const tok = await accessToken(JSON.parse(env.FIREBASE_SERVICE_ACCOUNT));
+  const all = await runQuery(tok, {
+    from: [{ collectionId: "businesses" }],
+    select: { fields: ["coordinateLat", "coordinateLon", "lat", "lon", "province", "cell", "name", "nameLower"].map((f) => ({ fieldPath: f })) },
+  });
+  const provinces = {};
+  const writes = [];
+  let noCoord = 0;
+  for (const b of all) {
+    const f = b.f;
+    const lat = Number(f.coordinateLat ?? f.lat ?? 0), lon = Number(f.coordinateLon ?? f.lon ?? 0);
+    if (f.province) provinces[f.province] = (provinces[f.province] || 0) + 1;
+    const fields = {}, mask = [];
+    if (lat || lon) {
+      const c = venueCell(lat, lon);
+      if (f.cell !== c) { fields.cell = fv(c); mask.push("cell"); }
+    } else noCoord++;
+    const nk = venueNameKey(f.name);
+    if (nk && f.nameLower !== nk) { fields.nameLower = fv(nk); mask.push("nameLower"); }
+    if (mask.length) writes.push({ update: { name: b.name, fields }, updateMask: { fieldPaths: mask }, currentDocument: { exists: true } });
+  }
+  if (writes.length) await commitWrites(tok, writes);
+  await commitAtomic(tok, [{ update: { name: docName("meta/venueIndex"), fields: {
+    provinces: fv(provinces), total: fv(all.length), noCoordinates: fv(noCoord), cellsReady: fv(true), at: fv(new Date()),
+  } } }]);
+  return { venues: all.length, updated: writes.length, provinces: Object.keys(provinces).length, noCoordinates: noCoord };
 }
