@@ -5,6 +5,8 @@ name = "noct-push"
 main = "NoctPushServer/worker.js"
 compatibility_date = "2026-11-13"
 workers_dev = true
+# Her yayında ayrı önizleme adresi açılmasın
+preview_urls = false
 
 # Saatte bir: temizlik, mekân dizini; gece 03:00 (TR): canlılık seviyeleri
 [triggers]
