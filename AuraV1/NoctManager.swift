@@ -2146,7 +2146,8 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                 return
             }
             do {
-                try await db.collection("businesses").document(bizId).updateData(["events": encoded, "reservableEventIds": reservableIds(toSave)])
+                // Aynı anda düzenleyen ekip arkadaşının değişikliği kaybolmasın: sunucudaki güncel listeyle birleştir
+                toSave = try await saveEventsMerged(bizId: bizId, base: oldEvents, mine: toSave)
                 if var u = currentUser, let i = u.ownedBusinesses.firstIndex(where: { $0.id == bizId }) {
                     u.ownedBusinesses[i].events = toSave
                     currentUser = u
@@ -2776,9 +2777,35 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             for old in b.events where old.hasPoster == true && !keep.contains(old.id.uuidString) {
                 ref.collection("posters").document(old.id.uuidString).delete { _ in }
             }
-            let encoded = cleaned.compactMap { try? Firestore.Encoder().encode($0) }
-            ref.updateData(["events": encoded, "reservableEventIds": reservableIds(cleaned)]) { _ in }
+            Task { _ = try? await saveEventsMerged(bizId: b.id, base: b.events, mine: cleaned) }
         }
+    }
+
+    /// Etkinlik listesini işlem (transaction) içinde kaydeder. Benim başladığım liste (base) ile kaydettiğim
+    /// liste (mine) arasındaki farkı, sunucudaki GÜNCEL listeye uygular; başkasının bu arada eklediği ya da
+    /// değiştirdiği etkinlikler korunur. Kaydedilen son listeyi döner.
+    func saveEventsMerged(bizId: String, base: [NoctEvent], mine: [NoctEvent]) async throws -> [NoctEvent] {
+        let ref = db.collection("businesses").document(bizId)
+        let result = try await db.runTransaction { txn, errPtr -> Any? in
+            let snap: DocumentSnapshot
+            do { snap = try txn.getDocument(ref) } catch let e as NSError { errPtr?.pointee = e; return nil }
+            let raw = snap.data()?["events"] as? [[String: Any]] ?? []
+            let server = raw.compactMap { try? Firestore.Decoder().decode(NoctEvent.self, from: $0) }
+            let merged = NoctEventMerge.merge(base: base, mine: mine, server: server)
+            let encoded = merged.compactMap { try? Firestore.Encoder().encode($0) }
+            guard encoded.count == merged.count else {
+                errPtr?.pointee = NSError(domain: "Noct", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "One of the events couldn't be prepared.")])
+                return nil
+            }
+            // Firestore belge sınırı 1 MB: güvenli pay bırak
+            if let size = try? JSONSerialization.data(withJSONObject: encoded.map { $0.mapValues { v -> Any in v is Timestamp ? 0 : v } }).count, size > 800_000 {
+                errPtr?.pointee = NSError(domain: "Noct", code: 2, userInfo: [NSLocalizedDescriptionKey: String(localized: "Too many events for this venue. Delete past or unused events and try again.")])
+                return nil
+            }
+            txn.updateData(["events": encoded, "reservableEventIds": merged.filter { $0.reservable == true && !$0.cancelled }.map { $0.id.uuidString }], forDocument: ref)
+            return merged
+        }
+        return result as? [NoctEvent] ?? mine
     }
     
     /// Ekibinde olduğum her mekânın rezervasyonlarını dinle (son 30 gün + gelecek)

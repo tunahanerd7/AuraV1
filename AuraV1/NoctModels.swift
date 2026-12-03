@@ -952,3 +952,30 @@ struct NoctBan: Identifiable {
         createdAt = (data["createdAt"] as? Timestamp)?.dateValue()
     }
 }
+
+
+// MARK: - ETKİNLİK LİSTESİ BİRLEŞTİRME (eşzamanlı düzenleme)
+/// Üç yönlü birleştirme: base = düzenlemeye başladığım liste, mine = kaydettiğim, server = sunucudaki güncel liste.
+/// - Benim değiştirdiğim / eklediğim etkinlik → benimki yazılır
+/// - Benim sildiğim (base'de var, mine'da yok) → silinir
+/// - Başkasının eklediği ya da değiştirdiği (ben dokunmadım) → sunucudaki korunur
+enum NoctEventMerge {
+    static func merge(base: [NoctEvent], mine: [NoctEvent], server: [NoctEvent]) -> [NoctEvent] {
+        let baseById = Dictionary(base.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let mineById = Dictionary(mine.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var out: [UUID: NoctEvent] = [:]
+        for e in server {
+            if let m = mineById[e.id] {
+                out[e.id] = (baseById[e.id] == m) ? e : m   // dokunmadıysam sunucudaki (başkasının değişikliği)
+            } else if baseById[e.id] == nil {
+                out[e.id] = e                                // başkası ekledi
+            }                                                // base'de vardı, mine'da yok → ben sildim
+        }
+        for m in mine where out[m.id] == nil {
+            // Sunucuda yok: yeni eklediğim ya da değiştirdiğim etkinlik. Ben dokunmadıysam başkası silmiştir.
+            if let b = baseById[m.id], b == m { continue }
+            out[m.id] = m
+        }
+        return out.values.sorted { $0.startTime < $1.startTime }
+    }
+}
