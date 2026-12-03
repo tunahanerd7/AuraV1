@@ -103,9 +103,13 @@ const noctWorker = {
     if (request.method !== "POST") return new Response("Noct push is running", { status: 200 });
     try {
       const idToken = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-      const sender = await verifyIdToken(idToken);
+      const claims = await verifyIdToken(idToken);
+      const sender = claims.sub;
       const body = await request.json();
       const type = String(body.type || "");
+      // Hız sınırı: kişi başına dakikada / saatte en fazla N istek (bildirim spam'i, sayaç ve maliyet istismarı)
+      const limited = await rateLimited(env, sender, type);
+      if (limited) return json({ error: "rate limited", retryAfter: limited }, 429);
       const to = Array.isArray(body.to) ? body.to.map(String).slice(0, 30) : [];
       const ref = body.ref && typeof body.ref === "object" ? body.ref : {};
 
@@ -497,6 +501,17 @@ const noctWorker = {
           if (a && a.activeVenueId) await serverCheckOut(tok, sender, "");
           await deleteDoc(tok, `activity/${sender}`);
           return json({ ok: true });
+        }
+        case "contactSync": {
+          // Kendi kodlarımı sunucu üretir: doğrulanmış e-posta (kimlik jetonundan) + profildeki telefon
+          return json(await contactSync(env, tok, sender, claims));
+        }
+        case "contactMatch": {
+          // Rehberdeki kodlar (istemcide SHA-256) → Noct kullanıcıları. Günlük kota ile sınırlı.
+          return json(await contactMatch(env, tok, sender, ref));
+        }
+        case "contactForget": {
+          return json(await contactForget(tok, sender));
         }
         case "memberNo": {
           // Kayıt sırasına göre kalıcı üye numarası (Noct Pass barkodu)
@@ -1205,7 +1220,7 @@ async function verifyIdToken(t) {
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(s), new TextEncoder().encode(`${h}.${p}`));
   if (!ok) throw new Error("bad signature");
-  return payload.sub;
+  return payload; // sub = kullanıcı kimliği; email / email_verified rehber eşleştirmede kullanılır
 }
 
 // ---------- Servis hesabıyla Google erişim jetonu ----------
@@ -1905,4 +1920,141 @@ async function brandLinkShare(tok, sender, r) {
     { update: { name: docName(`brandLinks/${id}/log/${shortId()}`), fields: fieldsOf({ action: on ? "statsShared" : "statsHidden", by: sender, side: "target", at, note: "" }) } },
   ]);
   return { ok: true, push: [] };
+}
+
+
+// ---------- REHBERDEN ARKADAŞ BULMA (sunucu tarafı) ----------
+// İstemci rehberdeki telefon/e-postaları SHA-256("noct-contact-v1:" + değer) ile özetler ve sadece özetleri yollar.
+// Dizin anahtarı = HMAC-SHA256(CONTACT_PEPPER, özet). Gizli anahtar sadece sunucuda olduğu için
+// istemciler dizini okuyamaz; tek yol bu uç nokta ve günlük kota (tahmin ederek numara tarama engellenir).
+// Gerekli gizli değişken: CONTACT_PEPPER (uzun rastgele metin). Yoksa özellik kapalı kalır.
+const CONTACT_SALT = "noct-contact-v1:";
+const CONTACT_MAX_PER_SCAN = 1500;
+const CONTACT_SCANS_PER_DAY = 3;
+
+async function sha256hex(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+let pepperKey = null, pepperRaw = null;
+async function contactKey(env, clientHash) {
+  if (!pepperKey || pepperRaw !== env.CONTACT_PEPPER) {
+    pepperRaw = env.CONTACT_PEPPER;
+    pepperKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepperRaw), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  }
+  const sig = await crypto.subtle.sign("HMAC", pepperKey, new TextEncoder().encode(clientHash));
+  return [...new Uint8Array(sig)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+// Uygulamadaki NoctContactHash.normalizePhone ile birebir aynı olmalı
+function normalizePhone(raw) {
+  const t = String(raw || "").trim();
+  let d = t.replace(/\D/g, "");
+  if (t.startsWith("+")) { /* ülke koduyla */ }
+  else if (d.startsWith("00")) d = d.slice(2);
+  else if (d.startsWith("0") && d.length === 11) d = "90" + d.slice(1);
+  else if (d.length === 10 && d.startsWith("5")) d = "90" + d;
+  return d.length >= 11 && d.length <= 15 ? d : null;
+}
+const isHex64 = (h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h);
+
+async function contactSync(env, tok, uid, claims) {
+  if (!env.CONTACT_PEPPER) return { ok: false, error: "not configured" };
+  const priv = (await getDoc(tok, `users/${uid}/private/profile`)) || {};
+  const findable = priv.findable !== false;
+  const want = [];
+  if (findable) {
+    if (claims.email && claims.email_verified === true) want.push(await sha256hex(CONTACT_SALT + String(claims.email).trim().toLowerCase()));
+    const p = normalizePhone(priv.phone);
+    if (p) want.push(await sha256hex(CONTACT_SALT + p));
+  }
+  const keys = await Promise.all(want.map((h) => contactKey(env, h)));
+  const owner = (await getDoc(tok, `contactOwners/${uid}`)) || {};
+  const prev = Array.isArray(owner.keys) ? owner.keys : [];
+  const writes = [];
+  for (const k of prev) if (!keys.includes(k)) writes.push({ delete: docName(`contactKeys/${k}`) });
+  for (const k of keys) writes.push({ update: { name: docName(`contactKeys/${k}`), fields: { uid: fv(uid) } } });
+  writes.push({ update: { name: docName(`contactOwners/${uid}`), fields: { keys: fv(keys), at: fv(new Date()) } } });
+  await commitAtomic(tok, writes);
+  return { ok: true, count: keys.length };
+}
+
+async function contactForget(tok, uid) {
+  const owner = (await getDoc(tok, `contactOwners/${uid}`)) || {};
+  const writes = (Array.isArray(owner.keys) ? owner.keys : []).map((k) => ({ delete: docName(`contactKeys/${k}`) }));
+  writes.push({ delete: docName(`contactOwners/${uid}`) });
+  await commitAtomic(tok, writes);
+  return { ok: true };
+}
+
+async function contactMatch(env, tok, uid, ref) {
+  if (!env.CONTACT_PEPPER) return { ok: false, error: "not configured", matches: {} };
+  const hashes = [...new Set((Array.isArray(ref.hashes) ? ref.hashes : []).filter(isHex64))].slice(0, CONTACT_MAX_PER_SCAN);
+  if (!hashes.length) return { ok: true, matches: {} };
+  // Günlük kota (Firestore'da, eşzamanlı isteklere karşı updateTime ön koşulu ile)
+  const today = dayKey(Date.now());
+  for (let i = 0; ; i++) {
+    const meta = await getDocMeta(tok, `contactOwners/${uid}`);
+    const q = (meta && meta.f.scan) || {};
+    const used = q.day === today ? Number(q.n || 0) : 0;
+    if (used >= CONTACT_SCANS_PER_DAY) return { ok: false, error: "daily limit", matches: {} };
+    try {
+      await commitAtomic(tok, [{
+        update: { name: docName(`contactOwners/${uid}`), fields: { scan: fv({ day: today, n: used + 1 }) } },
+        updateMask: { fieldPaths: ["scan"] },
+        currentDocument: meta ? { updateTime: meta.updateTime } : { exists: false },
+      }]);
+      break;
+    } catch (e) { if (!isConflict(e) || i >= 2) throw e; }
+  }
+  const keyOf = {};
+  for (const h of hashes) keyOf[await contactKey(env, h)] = h;
+  const keys = Object.keys(keyOf);
+  const matches = {}; // istemci özeti → kullanıcı kimliği
+  for (let i = 0; i < keys.length; i += 300) {
+    const chunk = keys.slice(i, i + 300);
+    const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:batchGet`, {
+      method: "POST", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ documents: chunk.map((k) => docName(`contactKeys/${k}`)) }),
+    });
+    if (!r.ok) throw new Error(`batchGet ${r.status}`);
+    for (const x of await r.json()) {
+      if (!x.found) continue;
+      const u = val((x.found.fields || {}).uid || { nullValue: null });
+      if (u && u !== uid) matches[keyOf[x.found.name.split("/").pop()]] = u;
+    }
+  }
+  return { ok: true, matches };
+}
+
+// ---------- HIZ SINIRI ----------
+// 1) Cloudflare Rate Limiting bağlaması (RATE_LIMITER) tanımlıysa onu kullanır (tüm sunucularda ortak, ücretsiz).
+// 2) Yoksa bu sunucu örneğinin belleğinde kayan pencere (aynı örneğe gelen ani patlamaları keser).
+// Pahalı / kötüye açık işlemlerin sınırı daha düşük.
+const RATE_RULES = {
+  default:        { perMin: 60,  perHour: 600 },
+  contactMatch:   { perMin: 2,   perHour: 6 },
+  contactSync:    { perMin: 5,   perHour: 30 },
+  message:        { perMin: 30,  perHour: 400 },
+  friendRequest:  { perMin: 10,  perHour: 60 },
+  checkIn:        { perMin: 6,   perHour: 60 },
+  announcement:   { perMin: 3,   perHour: 20 },
+};
+const memHits = new Map(); // `${uid}|${bucket}` → zaman damgaları
+async function rateLimited(env, uid, type) {
+  const rule = RATE_RULES[type] || RATE_RULES.default;
+  const bucket = RATE_RULES[type] ? type : "default";
+  if (env.RATE_LIMITER && typeof env.RATE_LIMITER.limit === "function") {
+    try {
+      const { success } = await env.RATE_LIMITER.limit({ key: `${uid}|${bucket}` });
+      if (!success) return 60;
+    } catch (_) { /* bağlama hatası: bellek sınırına düş */ }
+  }
+  const now = Date.now(), key = `${uid}|${bucket}`;
+  const arr = (memHits.get(key) || []).filter((t) => now - t < 3600000);
+  const lastMin = arr.filter((t) => now - t < 60000).length;
+  if (lastMin >= rule.perMin) { memHits.set(key, arr); return 60; }
+  if (arr.length >= rule.perHour) { memHits.set(key, arr); return 3600; }
+  arr.push(now); memHits.set(key, arr);
+  if (memHits.size > 5000) for (const [k, v] of memHits) { if (!v.length || now - v[v.length - 1] > 3600000) memHits.delete(k); }
+  return 0;
 }

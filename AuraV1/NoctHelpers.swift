@@ -5588,7 +5588,7 @@ struct PersonalInfoView: View {
                     NoctRowDivider(inset: 56)
                     seeRow("person.crop.circle.badge.checkmark", "People with your number", "They can find you from their contacts. They don't see your number.")
                     NoctRowDivider(inset: 56)
-                    seeRow("lock.fill", "Only you", "Email, birth date, gender, phone, contacts. Contacts are matched as scrambled codes; numbers are never uploaded.")
+                    seeRow("lock.fill", "Only you", "Email, birth date, gender, phone, contacts. Contacts are matched on Noct's server using scrambled codes; your contact list is never uploaded.")
                 }
                 Button(action: { legal = .privacy }) {
                     Label("Read the full privacy policy", systemImage: "lock.shield.fill").font(.noct(14, .bold)).foregroundColor(TonightStyle.lilac)

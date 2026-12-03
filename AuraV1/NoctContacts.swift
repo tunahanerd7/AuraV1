@@ -6,7 +6,8 @@ import FirebaseFirestore
 
 // MARK: - REHBERDEN ARKADAŞ BULMA
 // Gizlilik: rehberdeki numara/e-postalar telefondan ÇIKMAZ. Sadece karıştırılmış (SHA-256) kodları
-// "contactIndex" koleksiyonunda tek tek aranır. Kimse koleksiyonu listeleyemez (kurallar).
+// Noct sunucusuna gider; sunucu bunları gizli anahtarlı HMAC ile dizinde arar. Dizini uygulama
+// doğrudan okuyamaz ve tarama günlük kota ile sınırlıdır (tahminle numara taraması engellenir).
 // Bir kullanıcı sadece kendi doğrulanmış e-postası ve profiline kaydettiği telefonla bulunabilir,
 // "Rehberden bulunabilirim" kapalıysa hiç bulunamaz.
 
@@ -62,32 +63,34 @@ extension NoctManager {
         await syncContactIndex(force: true)
     }
 
-    /// Kendi kodlarımı (doğrulanmış e-posta + kayıtlı telefon) dizine yaz / kaldır
+    /// Kendi kodlarımı (doğrulanmış e-posta + kayıtlı telefon) dizine yaz / kaldır.
+    /// Kodları sunucu kendisi üretir (e-posta kimlik jetonundan, telefon özel profilden).
     func syncContactIndex(force: Bool = false) async {
         guard let uid = currentUser?.id, let au = Auth.auth().currentUser, au.uid == uid else { return }
-        let priv = try? await privateProfile?.getDocument()
-        let findable = (priv?.data()?["findable"] as? Bool) ?? true
-        var want: [String] = []
-        if findable {
-            if au.isEmailVerified, let e = au.email, let h = NoctContactHash.email(e) { want.append(h) }
-            if let p = priv?.data()?["phone"] as? String, let h = NoctContactHash.phone(p) { want.append(h) }
+        let key = "noct.contactSyncAt.\(uid)"
+        if !force, let at = UserDefaults.standard.object(forKey: key) as? Date, Date().timeIntervalSince(at) < 86400 { return }
+        await removeLegacyContactIndex(uid: uid)
+        if let r = await serverCall("contactSync", ref: [:]), r["ok"] as? Bool == true {
+            UserDefaults.standard.set(Date(), forKey: key)
         }
-        let key = "noct.contactIndex.\(uid)"
-        let prev = UserDefaults.standard.stringArray(forKey: key) ?? []
-        if !force && Set(prev) == Set(want) { return }
-        for h in prev where !want.contains(h) { try? await contactIndex.document(h).delete() }
-        for h in want { try? await contactIndex.document(h).setData(["uid": uid]) }
-        UserDefaults.standard.set(want, forKey: key)
     }
 
     /// Hesap silinirken: dizindeki kodlarımı kaldır
     func removeContactIndex(uid: String) async {
-        var hs = Set(UserDefaults.standard.stringArray(forKey: "noct.contactIndex.\(uid)") ?? [])
+        _ = await serverCall("contactForget", ref: [:])
+        await removeLegacyContactIndex(uid: uid)
+        UserDefaults.standard.removeObject(forKey: "noct.contactSyncAt.\(uid)")
+    }
+
+    /// Eski (istemcinin doğrudan yazdığı) contactIndex kayıtlarımı sil. Bir kez çalışır.
+    private func removeLegacyContactIndex(uid: String) async {
+        let key = "noct.contactIndex.\(uid)"
+        guard let prev = UserDefaults.standard.stringArray(forKey: key) else { return }
+        var hs = Set(prev)
         if let e = Auth.auth().currentUser?.email, let h = NoctContactHash.email(e) { hs.insert(h) }
-        if let d = try? await Firestore.firestore().collection("users").document(uid).collection("private").document("profile").getDocument(),
-           let p = d.data()?["phone"] as? String, let h = NoctContactHash.phone(p) { hs.insert(h) }
+        if let d = try? await privateProfile?.getDocument(), let p = d.data()?["phone"] as? String, let h = NoctContactHash.phone(p) { hs.insert(h) }
         for h in hs { try? await contactIndex.document(h).delete() }
-        UserDefaults.standard.removeObject(forKey: "noct.contactIndex.\(uid)")
+        UserDefaults.standard.removeObject(forKey: key)
     }
 
     /// Rehberdeki kişilerden Noct'ta olanlar.
@@ -103,7 +106,14 @@ extension NoctManager {
                 .map { ContactMatch(user: $0, contactName: cached[$0.id] ?? "") }
                 .sorted { $0.contactName.localizedCaseInsensitiveCompare($1.contactName) == .orderedAscending }
         }
-        let found = await scanContacts()
+        // Sunucu cevap vermezse / günlük kota dolduysa son sonuç gösterilir (boş sonuç önbelleğe yazılmaz)
+        guard let found = await scanContacts() else {
+            let cached = UserDefaults.standard.dictionary(forKey: cacheKey) as? [String: String] ?? [:]
+            let users = await fetchUsers(Array(cached.keys))
+            return users.values.filter { !isBlockedEitherWay($0) }
+                .map { ContactMatch(user: $0, contactName: cached[$0.id] ?? "") }
+                .sorted { $0.contactName.localizedCaseInsensitiveCompare($1.contactName) == .orderedAscending }
+        }
         UserDefaults.standard.set(found, forKey: cacheKey)
         UserDefaults.standard.set(Date(), forKey: dateKey)
         guard !found.isEmpty else { return [] }
@@ -114,8 +124,8 @@ extension NoctManager {
             .sorted { $0.contactName.localizedCaseInsensitiveCompare($1.contactName) == .orderedAscending }
     }
 
-    /// Rehberi tara: kullanıcı kimliği → rehberdeki adı
-    private func scanContacts() async -> [String: String] {
+    /// Rehberi tara: kullanıcı kimliği → rehberdeki adı. Sunucuya ulaşılamazsa nil.
+    private func scanContacts() async -> [String: String]? {
         // 1) Rehberi oku (telefonda, ana iş parçacığı dışında)
         let entries: [(name: String, hashes: [String])] = await Task.detached(priority: .userInitiated) {
             let store = CNContactStore()
@@ -131,25 +141,15 @@ extension NoctManager {
             return out.map { (name: $0.0, hashes: $0.1) }
         }.value
 
-        // 2) Kodları tek tek ara (en fazla 1500 kod)
+        // 2) Kodları sunucuda ara (en fazla 1500 kod, günde birkaç tarama)
         var nameFor: [String: String] = [:]
         for e in entries { for h in e.hashes where nameFor[h] == nil { nameFor[h] = e.name } }
         let all = Array(nameFor.keys.prefix(1500))
-        let ref = contactIndex
         var uidFor: [String: String] = [:]   // kod → kullanıcı
-        var i = 0
-        while i < all.count {
-            let chunk = Array(all[i..<min(i + 25, all.count)])
-            await withTaskGroup(of: (String, String?).self) { g in
-                for h in chunk {
-                    g.addTask {
-                        let d = try? await ref.document(h).getDocument()
-                        return (h, d?.data()?["uid"] as? String)
-                    }
-                }
-                for await (h, u) in g { if let u = u { uidFor[h] = u } }
-            }
-            i += 25
+        if !all.isEmpty {
+            guard let r = await serverCall("contactMatch", ref: ["hashes": all]), r["ok"] as? Bool == true,
+                  let m = r["matches"] as? [String: String] else { return nil }
+            uidFor = m
         }
 
         // 3) Kullanıcı → rehberdeki ad (kendim hariç)
@@ -201,7 +201,7 @@ struct ContactFriendsPanel: View {
                 }
             }
             Text("Find friends from your contacts").font(.noct(20, .heavy)).foregroundColor(NoctTheme.text)
-            Label("Your contacts never leave your phone. We only compare scrambled codes.", systemImage: "lock.fill")
+            Label("Your contact list never leaves your phone. Only scrambled codes of the numbers and emails are sent to Noct to find matches, and they aren't stored.", systemImage: "lock.fill")
                 .font(.caption).foregroundColor(NoctTheme.secondaryText)
             Button(action: scan) {
                 HStack(spacing: 8) { Image(systemName: "person.crop.circle.badge.magnifyingglass"); Text("Find my friends").bold() }

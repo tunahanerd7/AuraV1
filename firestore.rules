@@ -401,16 +401,16 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // REHBERDEN BULMA: belge kimliği = karıştırılmış e-posta/telefon kodu, içinde sadece kullanıcı kimliği.
-    // Sadece tek tek okunabilir (kod bilinmeden listelenemez). Herkes yalnızca kendi kaydını yazar/siler.
+    // REHBERDEN BULMA (eski): istemcinin yazdığı düz SHA-256 dizini. Tahminle tek tek okunarak
+    // telefon numarası → hesap eşleştirmesi yapılabildiği için okuma ve yazma kapatıldı.
+    // Uygulama eski kaydını silebilsin diye sadece sahibine silme açık. Tüm kayıtlar silinince bu blok kaldırılabilir.
     match /contactIndex/{h} {
-      allow get: if signedIn();
-      allow list: if false;
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
-      allow update: if signedIn() && resource.data.uid == request.auth.uid
-                    && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow read, create, update: if false;
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
+    // REHBERDEN BULMA (yeni): HMAC anahtarlı dizin ve sahip kayıtları. Sadece sunucu (servis hesabı) erişir.
+    match /contactKeys/{k} { allow read, write: if false; }
+    match /contactOwners/{uid} { allow read, write: if false; }
 
     // ---------------------------------------------------------------
     // PROFİL FOTOĞRAFLARI (en fazla 6 — uygulama sınırlıyor)

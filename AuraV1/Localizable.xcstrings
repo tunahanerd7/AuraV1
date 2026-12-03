@@ -9331,16 +9331,6 @@
         }
       }
     },
-    "Email, birth date, gender, phone, contacts. Contacts are matched as scrambled codes; numbers are never uploaded." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "E-posta, doğum tarihi, cinsiyet, telefon, rehber. Rehber karıştırılmış kodlarla eşleştirilir; numaralar asla yüklenmez."
-          }
-        }
-      }
-    },
     "Email, birth date, phone, contacts. Contacts are matched as scrambled codes; numbers are never uploaded." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -31558,16 +31548,6 @@
         }
       }
     },
-    "Your contacts never leave your phone. We only compare scrambled codes." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rehberin telefonundan çıkmaz. Sadece karıştırılmış kodları karşılaştırırız."
-          }
-        }
-      }
-    },
     "Your crew votes in the plan. You lock in the winner." : {
       "localizations" : {
         "tr" : {
@@ -32075,6 +32055,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tekrar dene"
+          }
+        }
+      }
+    },
+    "Your contact list never leaves your phone. Only scrambled codes of the numbers and emails are sent to Noct to find matches, and they aren't stored." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehber listen telefonundan çıkmaz. Eşleşme bulmak için Noct'a sadece numara ve e-postaların karıştırılmış kodları gönderilir ve bunlar saklanmaz."
+          }
+        }
+      }
+    },
+    "Email, birth date, gender, phone, contacts. Contacts are matched on Noct's server using scrambled codes; your contact list is never uploaded." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-posta, doğum tarihi, cinsiyet, telefon, rehber. Rehber, Noct sunucusunda karıştırılmış kodlarla eşleştirilir; rehber listen asla yüklenmez."
           }
         }
       }
