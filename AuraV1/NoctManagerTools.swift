@@ -173,7 +173,7 @@ struct ManagedArtistProfileView: View {
             let clean = NoctFilter.clean(String(bio.prefix(300)))
             func opt(_ s: String) -> Any { let t = s.trimmingCharacters(in: .whitespaces); return t.isEmpty ? FieldValue.delete() : String(t.prefix(200)) }
             do {
-                try await db.collection("users").document(a.ownerId).updateData(["bio": clean])
+                try await NoctUserSplit.cardRef(a.ownerId).setData(["bio": clean], merge: true)
                 try await db.collection("creators").document(a.id).updateData([
                     "bio": clean.isEmpty ? FieldValue.delete() : clean, "instagram": opt(instagram), "spotify": opt(spotify),
                     "soundcloud": opt(soundcloud), "youtube": opt(youtube), "genres": genres.isEmpty ? FieldValue.delete() : genres

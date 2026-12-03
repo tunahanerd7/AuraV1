@@ -74,6 +74,9 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var selfPresenceListener: ListenerRegistration?
     private var selfStateListener: ListenerRegistration?
     private var selfSocialRaw: [String: Any]?
+    private var selfCardRaw: [String: Any]?
+    private var selfCardListener: ListenerRegistration?
+    private var cardMigratedUid: String?
     private var friendListCache: [String: [String]] = [:]   // aramada görülen kişilerin arkadaş listeleri
     private var selfSocialListener: ListenerRegistration?
     private var blocksListener: ListenerRegistration?
@@ -279,6 +282,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         selfPresenceListener?.remove(); selfPresenceListener = nil; selfStateListener?.remove(); selfStateListener = nil
         selfPresenceRaw = nil; selfStateRaw = nil
         selfSocialListener?.remove(); selfSocialListener = nil; selfSocialRaw = nil; friendListCache = [:]
+        selfCardListener?.remove(); selfCardListener = nil; selfCardRaw = nil
         blocksListener?.remove(); blocksListener = nil; blockedByIds = []
         friendViewListener?.remove(); friendViewListener = nil; friendPresence = [:]; friendViews = [:]
         friendsViewTask?.cancel(); lastFriendsViewSig = nil; splitMigratedUid = nil
@@ -521,6 +525,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                     if let p = self.selfPresenceRaw { NoctUserSplit.apply(p, to: &user, keys: NoctUserSplit.presenceKeys) }
                     if let st = self.selfStateRaw { NoctUserSplit.apply(st, to: &user, keys: NoctUserSplit.stateKeys) }
                     if let so = self.selfSocialRaw { NoctUserSplit.apply(so, to: &user, keys: NoctUserSplit.socialKeys) }
+                    if let ca = self.selfCardRaw { NoctUserSplit.apply(ca, to: &user, keys: NoctUserSplit.cardKeys) }
                     self.isLoadingAuth = false
                     let previous = self.currentUser
                     if let prev = previous, prev.id == user.id { user.ownedBusinesses = prev.ownedBusinesses }
@@ -536,6 +541,11 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                     if (raw["email"] != nil || raw["birthDate"] != nil || raw["gender"] != nil) && self.migratedUid != uid {
                         self.migratedUid = uid
                         self.migratePrivateFields(uid: uid, user: user, raw: raw)
+                    }
+                    // Eski hesaplarda hakkında / ilgi alanları / semtler herkese açık kayıttaydı: profil kartına taşı
+                    if self.cardMigratedUid != uid, raw.keys.contains(where: { NoctUserSplit.cardKeys.contains($0) || $0.hasPrefix("rhythm") }) {
+                        self.cardMigratedUid = uid
+                        self.migrateCardFields(uid: uid, raw: raw)
                     }
                     // Eski hesaplarda konum, mekân, geçmiş ve engeller herkese açık kayıttaydı: ayrı kayıtlara taşı
                     if self.splitMigratedUid != uid, raw.keys.contains(where: { NoctUserSplit.movedKeys.contains($0) }) {
@@ -726,6 +736,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         // Önce dinlemeyi bırak: silinen kaydı "yeni hesap" sanıp yeniden açmasın
         selfSocialListener?.remove(); selfSocialListener = nil
+        selfCardListener?.remove(); selfCardListener = nil
         try? await db.collection("social").document(uid).delete()
         
         // 2) Kendi moment'leri
@@ -798,6 +809,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
 
         // 7) Güvenli gece, sanatçı profili (+ duyuruları) ve sanatçı başvuruları
         try? await db.collection("users").document(uid).collection("safety").document("current").delete()
+        try? await NoctUserSplit.cardRef(uid).delete()
         if let cs = try? await db.collection("creators").whereField("ownerId", isEqualTo: uid).getDocuments() {
             for c in cs.documents {
                 if let ann = try? await c.reference.collection("announcements").getDocuments() {
@@ -2622,7 +2634,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let uid = currentUser?.id else { return }
         let clean = Array(areas.prefix(6))
         currentUser?.areas = clean
-        db.collection("users").document(uid).updateData(["areas": clean]) { _ in }
+        NoctUserSplit.cardRef(uid).setData(["areas": clean], merge: true) { _ in }
         syncArtistProfile()
     }
     
@@ -2634,7 +2646,7 @@ class NoctManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         currentUser?.interests = cleanInterests
         profileMessage = nil
         syncArtistProfile()
-        db.collection("users").document(uid).updateData(["bio": cleanBio, "interests": cleanInterests]) { [weak self] error in
+        NoctUserSplit.cardRef(uid).setData(["bio": cleanBio, "interests": cleanInterests], merge: true) { [weak self] error in
             if let error = error {
                 Task { @MainActor [weak self] in self?.profileMessage = String(localized: "Profile not saved: \(error.localizedDescription)") }
             }
@@ -3339,6 +3351,17 @@ extension NoctManager {
                 self.refreshMergedSelf()
             }
         }
+        // Profil kartım (hakkında, ilgi alanları, semtler)
+        selfCardListener?.remove()
+        selfCardListener = NoctUserSplit.cardRef(uid).addSnapshotListener { [weak self] snap, _ in
+            guard let snap = snap, snap.exists else { return }
+            let d = snap.data() ?? [:]
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                self.selfCardRaw = d
+                self.refreshMergedSelf()
+            }
+        }
         // Arkadaş listem ve istekler (social/{uid}): gizli profilde sadece arkadaşlarım okuyabilir
         selfSocialListener?.remove()
         selfSocialListener = db.collection("social").document(uid).addSnapshotListener { [weak self] snap, _ in
@@ -3379,6 +3402,7 @@ extension NoctManager {
         if let p = selfPresenceRaw { NoctUserSplit.apply(p, to: &u, keys: NoctUserSplit.presenceKeys) }
         if let st = selfStateRaw { NoctUserSplit.apply(st, to: &u, keys: NoctUserSplit.stateKeys) }
         if let so = selfSocialRaw { NoctUserSplit.apply(so, to: &u, keys: NoctUserSplit.socialKeys) }
+        if let ca = selfCardRaw { NoctUserSplit.apply(ca, to: &u, keys: NoctUserSplit.cardKeys) }
         currentUser = u
         syncCurrentVenue(from: u)
         socialListsChanged(from: previous, to: u, force: false)
@@ -3415,6 +3439,35 @@ extension NoctManager {
     }
 
     /// Eski hesaplar: hassas alanları ayrı kayıtlara taşı, herkese açık kayıttan sil
+    /// Herkese açık kayıttaki hakkında / ilgi alanları / semtleri profil kartına taşı (kartta olan alanın üzerine yazılmaz).
+    /// Eski 90 günlük sayılar silinir; paylaşım açıksa sunucu yeniden hesaplayıp karta yazar.
+    func migrateCardFields(uid: String, raw: [String: Any]) {
+        var wipe: [String: Any] = [:]
+        for k in raw.keys where NoctUserSplit.cardKeys.contains(k) || ["rhythm90", "rhythm90At", "rhythmShared"].contains(k) { wipe[k] = FieldValue.delete() }
+        guard !wipe.isEmpty else { return }
+        let wasShared = raw["rhythmShared"] as? Bool == true
+        let wipeData = wipe
+        Task {
+            do {
+                let card = NoctUserSplit.cardRef(uid)
+                let existing = (try? await card.getDocument())?.data() ?? [:]
+                var move: [String: Any] = [:]
+                for k in NoctUserSplit.cardKeys where existing[k] == nil { if let v = raw[k] { move[k] = v } }
+                if !move.isEmpty { try await card.setData(move, merge: true) }
+                try await self.db.collection("users").document(uid).updateData(wipeData)
+                if wasShared { _ = await self.serverCall("rhythmShare", ref: ["on": true]) }
+            } catch {
+                self.cardMigratedUid = nil
+            }
+        }
+    }
+
+    /// Başkasının profil kartı (gizli profilde arkadaş değilsem okunamaz → nil)
+    func fetchProfileCard(_ uid: String) async -> [String: Any]? {
+        guard let d = try? await NoctUserSplit.cardRef(uid).getDocument(), d.exists else { return nil }
+        return d.data()
+    }
+
     func migrateSplitFields(uid: String, raw: [String: Any]) {
         var pres: [String: Any] = [:], state: [String: Any] = [:], wipe: [String: Any] = [:]
         for (k, v) in raw {

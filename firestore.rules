@@ -39,6 +39,16 @@ service cloud.firestore {
     function socialKeys() {
       return ['friends', 'incomingRequests', 'outgoingRequests'];
     }
+    // Profil kartı: users/{id}/profile/card ("sadece arkadaşlar" profilinde sadece arkadaşlar okur).
+    // 90 günlük sayılar (rhythm*) sadece sunucu tarafından yazılır.
+    function cardKeys() {
+      return ['bio', 'interests', 'areas', 'rhythm90', 'rhythm90At', 'rhythmShared'];
+    }
+    function canSeeProfile(userId) {
+      return request.auth.uid == userId
+        || get(/databases/$(database)/documents/users/$(userId)).data.get('profilePrivate', false) != true
+        || request.auth.uid in get(/databases/$(database)/documents/social/$(userId)).data.get('friends', []);
+    }
     function onlyRemoves(keys) {
       let d = request.resource.data.diff(resource.data);
       return !d.addedKeys().hasAny(keys) && !d.changedKeys().hasAny(keys);
@@ -144,6 +154,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.auth.uid == userId
         && !('memberNo' in request.resource.data)
+        && !request.resource.data.keys().hasAny(cardKeys())
         // E-posta, telefon, doğum tarihi, cinsiyet: sadece özel kayıtta (users/{id}/private/profile)
         && !request.resource.data.keys().hasAny(privateUserKeys())
         // Arkadaşlar ve istekler: sadece social/{id}
@@ -155,6 +166,7 @@ service cloud.firestore {
           && onlyRemoves(movedUserKeys())
           && onlyRemoves(privateUserKeys())
           && onlyRemoves(socialKeys())
+          && onlyRemoves(cardKeys())
           // Üye numarasını sadece sunucu verir
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['memberNo'])
           && request.resource.data.get('noctScore', 0) - resource.data.get('noctScore', 0) <= 500
@@ -166,13 +178,26 @@ service cloud.firestore {
           && request.resource.data.get('displayName', '').size() <= 30
           && request.resource.data.get('searchKeys', []).size() <= 120
           && request.resource.data.get('interests', []).size() <= 10)
-        // Sanatçının "profil" izni verdiği menajer: profil fotoğrafı ve hakkında yazısı
-        || (exists(/databases/$(database)/documents/creators/$(userId))
-            && request.auth.uid in get(/databases/$(database)/documents/creators/$(userId)).data.get('delegates', {}).get('profile', [])
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileImgBase64', 'bio'])
-            && request.resource.data.get('profileImgBase64', '').size() < 200000
-            && request.resource.data.get('bio', '').size() <= 300)
+        // Sanatçının "profil" izni verdiği menajer: profil fotoğrafı (hakkında yazısı profil kartında)
+        || (isProfileDelegate(userId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileImgBase64'])
+            && request.resource.data.get('profileImgBase64', '').size() < 200000)
       );
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow read: if signedIn() && canSeeProfile(userId);
+      allow delete: if signedIn() && request.auth.uid == userId;
+      // Sahibi: hakkında, ilgi alanları, semtler. 90 günlük sayılara dokunamaz (sadece sunucu).
+      // Menajer (profil izni): sadece hakkında yazısı.
+      allow create, update: if signedIn() && docId == 'card'
+        && (request.auth.uid == userId
+            || (isProfileDelegate(userId) && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(['bio'])))
+        && !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['rhythm90', 'rhythm90At', 'rhythmShared'])
+        && request.resource.data.keys().hasOnly(cardKeys())
+        && request.resource.data.get('bio', '').size() <= 300
+        && request.resource.data.get('interests', []).size() <= 10
+        && request.resource.data.get('areas', []).size() <= 6;
     }
 
     // ---------------------------------------------------------------

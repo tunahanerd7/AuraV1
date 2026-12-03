@@ -17,6 +17,12 @@ enum NoctUserSplit {
     static var movedKeys: Set<String> { presenceKeys.union(stateKeys) }
     /// Arkadaşlık listeleri ayrı kayıtta (social/{uid}): "sadece arkadaşlar" profilinde sadece arkadaşlar okuyabilir
     static let socialKeys: Set<String> = ["friends", "incomingRequests", "outgoingRequests"]
+    /// Profil kartı (users/{uid}/profile/card): hakkında, ilgi alanları, semtler. "Sadece arkadaşlar"
+    /// profilinde bu kaydı kurallar gereği sadece sahibi ve arkadaşları okuyabilir.
+    static let cardKeys: Set<String> = ["bio", "interests", "areas"]
+    static func cardRef(_ uid: String) -> DocumentReference {
+        Firestore.firestore().collection("users").document(uid).collection("profile").document("card")
+    }
 
     static func root(_ key: String) -> String { String(key.split(separator: ".").first ?? Substring(key)) }
 
@@ -64,5 +70,8 @@ enum NoctUserSplit {
         if keys.contains("friends") { u.friends = strings(d["friends"]) ?? [] }
         if keys.contains("incomingRequests") { u.incomingRequests = strings(d["incomingRequests"]) ?? [] }
         if keys.contains("outgoingRequests") { u.outgoingRequests = strings(d["outgoingRequests"]) ?? [] }
+        if keys.contains("bio") { u.bio = d["bio"] as? String }
+        if keys.contains("interests") { u.interests = strings(d["interests"]) }
+        if keys.contains("areas") { u.areas = strings(d["areas"]) }
     }
 }

@@ -1236,8 +1236,13 @@ struct UserProfileView: View {
     @State private var confirmBlock = false
     @State private var chatWith: User?
     @State private var invite: User?
+    @State private var card: [String: Any]?
 
-    private var u: User { manager.friends.first(where: { $0.id == user.id }) ?? user }
+    private var u: User {
+        var x = manager.friends.first(where: { $0.id == user.id }) ?? user
+        if let c = card { NoctUserSplit.apply(c, to: &x, keys: NoctUserSplit.cardKeys) }
+        return x
+    }
     private var blockedMe: Bool { manager.blockedByIds.contains(user.id) }
     private var iBlocked: Bool { manager.iBlocked(user.id) }
 
@@ -1274,6 +1279,7 @@ struct UserProfileView: View {
             }
             .navigationDestination(item: $chatWith) { f in ChatView(manager: manager, friend: f) }
             .task {
+                card = await manager.fetchProfileCard(user.id)
                 photos = await manager.fetchPhotos(for: user.id)
                 loaded = true
                 if manager.pastPlans.isEmpty { manager.loadPastPlans() }

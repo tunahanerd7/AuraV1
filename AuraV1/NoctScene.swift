@@ -156,14 +156,16 @@ struct NoctActivitySummary: View {
 
     private func load() async {
         let db = Firestore.firestore()
-        let pub = try? await db.collection("users").document(userId).getDocument()
+        // Sayılar profil kartında; sadece sunucu yazar (değiştirilmiş uygulama sahte sayı yayımlayamaz)
+        let pub = try? await NoctUserSplit.cardRef(userId).getDocument()
         shared = pub?.data()?["rhythmShared"] as? Bool ?? false
         sharedAt = NoctUserSplit.date(pub?.data()?["rhythm90At"])
         if isMe {
             let st = try? await db.collection("users").document(userId).collection("private").document("state").getDocument()
             let log = st?.data()?["attendLog"] as? [String] ?? []
             compute(log)
-            if shared { await publish() }     // paylaşılıyorsa güncel tut
+            // Paylaşılıyorsa günde bir kez sunucu yeniden hesaplasın
+            if shared, (sharedAt ?? .distantPast) < Date().addingTimeInterval(-86400) { await publish() }
         } else if shared, let m = pub?.data()?["rhythm90"] as? [String: Any], (sharedAt ?? .distantPast) > Date().addingTimeInterval(-30 * 86400) {
             var c: [String: Int] = [:]
             for (k, v) in m { if let n = v as? Int, NoctScene.byKey(k) != nil { c[k] = n } }
@@ -194,15 +196,11 @@ struct NoctActivitySummary: View {
     }
 
     private func publish() async {
-        let data: [String: Any] = ["rhythmShared": true, "rhythm90": counts, "rhythm90At": FieldValue.serverTimestamp()]
-        try? await Firestore.firestore().collection("users").document(userId).updateData(data)
+        _ = await manager.serverCall("rhythmShare", ref: ["on": true])
     }
     private func share(_ on: Bool) async {
-        if on { await publish() }
-        else {
-            try? await Firestore.firestore().collection("users").document(userId)
-                .updateData(["rhythmShared": false, "rhythm90": FieldValue.delete(), "rhythm90At": FieldValue.delete()])
-        }
+        let r = await manager.serverCall("rhythmShare", ref: ["on": on])
+        if r?["ok"] as? Bool != true { shared = !on }   // sunucu kabul etmezse anahtarı geri al
     }
 }
 

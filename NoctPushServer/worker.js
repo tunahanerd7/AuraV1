@@ -513,6 +513,10 @@ const noctWorker = {
         case "contactForget": {
           return json(await contactForget(tok, sender));
         }
+        case "rhythmShare": {
+          // Profildeki "son 90 gün" sayıları: sunucu kişinin kendi katılım kaydından hesaplar ve profil kartına yazar
+          return json(await rhythmShare(tok, sender, ref.on === true));
+        }
         case "memberNo": {
           // Kayıt sırasına göre kalıcı üye numarası (Noct Pass barkodu)
           let res = null;
@@ -2057,4 +2061,48 @@ async function rateLimited(env, uid, type) {
   arr.push(now); memHits.set(key, arr);
   if (memHits.size > 5000) for (const [k, v] of memHits) { if (!v.length || now - v[v.length - 1] > 3600000) memHits.delete(k); }
   return 0;
+}
+
+
+// ---------- PROFİL: SON 90 GÜN (Noct Ritmi) ----------
+// Uygulamadaki NoctScene.map ile aynı sözlük (etkinlik türü → alan). Bilinmeyen tür: gece hayatı.
+const SCENE_MAP = (() => {
+  const m = {};
+  const put = (k, ws) => ws.forEach((w) => { m[w.toLowerCase()] = k; });
+  put("night", ["Clubbing", "Dancing", "Rooftops", "Chill Bars", "Cocktails", "Karaoke", "Concerts", "Festivals", "Live Music",
+    "Party", "DJ Set", "Concert", "Festival", "Club", "Bar", "Cocktail Bar", "Pub", "Lounge", "Nightlife",
+    "Live Music Venue", "Concert Hall", "Festival Area"]);
+  put("day", ["Beach Clubs", "Day Parties", "Brunch", "Picnics", "Hiking", "Day & Beach", "Outdoor", "Beach Club", "Beach",
+    "Public Beach", "Open-air Venue", "Pier & Waterfront", "Park"]);
+  put("wellness", ["Yoga", "Pilates", "Meditation", "Breathwork", "Sound Bath", "Sauna & Spa", "Dance Classes", "Yoga & Wellness",
+    "Yoga Studio", "Pilates Studio", "Wellness & Spa"]);
+  put("sport", ["Running", "Run Clubs", "Beach Runs", "Cycling", "Surfing", "Kitesurfing", "Climbing", "Padel", "Tennis", "Football",
+    "Basketball", "Swimming", "Skating", "Run", "Sport", "Gym & Fitness", "Sports Club", "Climbing Gym", "Padel & Tennis",
+    "Running Track", "Surf & Kite School", "Stadium", "Arena", "Sports Hall"]);
+  put("culture", ["Theatre", "Stand-up", "Art & Exhibitions", "Cinema", "Workshops", "Art & Exhibition", "Film", "Workshop", "Museum",
+    "Art Gallery", "Cultural Center", "Culture Center", "Stand-up Club", "Opera House", "Theatre Hall", "Open-air Theatre",
+    "Ancient Theatre", "Exhibition Center"]);
+  put("food", ["Wine", "Craft Beer", "Coffee", "Markets", "Food & Drink", "Market", "Restaurant", "Cafe", "Winery", "Brewery", "Bakery"]);
+  return m;
+})();
+async function rhythmShare(tok, uid, on) {
+  const card = docName(`users/${uid}/profile/card`);
+  if (!on) {
+    await commitAtomic(tok, [{ update: { name: card, fields: { rhythmShared: fv(false) } },
+      updateMask: { fieldPaths: ["rhythmShared", "rhythm90", "rhythm90At"] } }]);
+    return { ok: true, shared: false };
+  }
+  const st = (await getDoc(tok, `users/${uid}/private/state`)) || {};
+  const cutoff = dayKey(Date.now() - 90 * 86400000);
+  const counts = {}, seen = new Set();
+  for (const e of Array.isArray(st.attendLog) ? st.attendLog : []) {
+    const p = String(e).split("|");
+    if (p.length < 3 || !p[2] || p[0] < cutoff || seen.has(e)) continue;
+    seen.add(e);
+    const k = SCENE_MAP[String(p[3] || "").toLowerCase()] || "night";
+    counts[k] = (counts[k] || 0) + 1;
+  }
+  await commitAtomic(tok, [{ update: { name: card, fields: { rhythmShared: fv(true), rhythm90: fv(counts), rhythm90At: fv(new Date()) } },
+    updateMask: { fieldPaths: ["rhythmShared", "rhythm90", "rhythm90At"] } }]);
+  return { ok: true, shared: true, counts };
 }
