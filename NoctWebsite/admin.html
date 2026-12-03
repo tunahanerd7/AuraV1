@@ -1,0 +1,1757 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Noct · Yönetim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f5f8;--card:#ffffff;--soft:#f2f1f7;--line:#e6e5ee;--text:#16151d;--muted:#6e6c7c;
+  --acc:#7c3aed;--acc2:#db2777;--accSoft:#f3edff;--ok:#16a34a;--okSoft:#e8f7ee;--bad:#dc2626;--badSoft:#fdecec;--warn:#d97706;--warnSoft:#fff4e0;
+  --shadow:0 1px 2px rgba(20,18,40,.04),0 4px 14px rgba(20,18,40,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit}
+.grad{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* yerleşim */
+.layout{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--card);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:baseline;gap:8px;padding:4px 10px 18px}
+.brand b{font-size:26px;font-weight:800;letter-spacing:-.6px}
+.brand span{color:var(--muted);font-size:12px;font-weight:600}
+.navgroup{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:16px 10px 6px}
+.navbtn{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer;font-weight:500;text-align:left}
+.navbtn:hover{background:var(--soft)}
+.navbtn.on{background:var(--accSoft);color:var(--acc);font-weight:700}
+.navbtn .ic{width:20px;text-align:center;font-size:15px}
+.navbtn .cnt{margin-left:auto;background:var(--bad);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:0 7px;line-height:19px}
+.content{min-width:0}
+.topbar{display:flex;align-items:center;gap:12px;padding:14px 28px;background:rgba(245,245,248,.9);backdrop-filter:blur(8px);position:sticky;top:0;z-index:4;border-bottom:1px solid var(--line)}
+.topbar h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.3px}
+.topbar .sp{flex:1}
+.topbar .who{color:var(--muted);font-size:13px}
+main{padding:22px 28px 80px;max-width:1280px}
+.mobilenav{display:none}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  aside{display:none}
+  .mobilenav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:57px;z-index:4}
+  .mobilenav button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer}
+  .mobilenav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .topbar{padding:12px 16px}
+  main{padding:16px 16px 80px}
+  .topbar .who{display:none}
+}
+
+/* bileşenler */
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);cursor:default}
+.stat.link{cursor:pointer}.stat.link:hover{border-color:var(--acc)}
+.stat .l{color:var(--muted);font-size:12px;font-weight:600}
+.stat .v{font-size:28px;font-weight:800;letter-spacing:-.6px;margin-top:2px}
+.stat .s{color:var(--muted);font-size:12px}
+.stat.alert{border-color:#fbcfe8;background:linear-gradient(180deg,#fff,#fff7fb)}
+.stat.alert .v{color:var(--acc2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+h2{font-size:16px;margin:0 0 12px;font-weight:700}
+h3{font-size:12px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+.muted{color:var(--muted);font-size:13px}
+.title{font-weight:700;font-size:15px}
+.row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.grow{flex:1;min-width:200px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;font-size:13.5px;margin-top:8px}
+.kv b{color:var(--muted);font-weight:500}
+.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:0 9px;font-size:12px;line-height:20px;margin:2px 4px 2px 0;font-weight:500;color:var(--text)}
+.seal{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none;background:conic-gradient(from 200deg,#7a5cff,#bf4dfc,#ff5ea3,#7a5cff);
+  box-shadow:0 0 0 3px #fff inset,0 0 0 5px rgba(122,92,255,.35) inset,0 4px 10px rgba(0,0,0,.18);transform:rotate(-8deg);margin-right:12px}
+.seal-disc{width:80%;height:80%;border-radius:50%;display:flex;align-items:center;justify-content:center;transform:rotate(8deg);font-size:10px;color:#999;overflow:hidden;outline:2px dashed rgba(255,255,255,.9);outline-offset:2px}
+.seal-disc img{width:76%;height:76%;object-fit:contain}
+.seal.wide{border-radius:6px;transform:rotate(-3deg);background:linear-gradient(120deg,#7a5cff,#bf4dfc,#ff5ea3);
+  -webkit-mask:radial-gradient(circle 3px at 3px 3px,#0000 98%,#000) -3px -3px/8px 8px;mask:radial-gradient(circle 3px at 3px 3px,#0000 98%,#000) -3px -3px/8px 8px}
+.seal.wide .seal-disc{width:84%;height:76%;border-radius:4px;transform:none}
+.seal.wide .seal-disc img{width:86%;height:78%}
+.chip.p{background:var(--accSoft);border-color:#ddd0fb;color:var(--acc)}
+.chip.ok{background:var(--okSoft);border-color:#c6ecd3;color:var(--ok)}
+.chip.bad{background:var(--badSoft);border-color:#f8c9c9;color:var(--bad)}
+.chip.warn{background:var(--warnSoft);border-color:#fbe0b0;color:var(--warn)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.b{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:7px 13px;font-weight:600;cursor:pointer;font-size:13px;white-space:nowrap}
+.b:hover{border-color:#cfcde0}
+.b.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.b.bad{background:var(--card);border-color:#f3b4b4;color:var(--bad)}
+.b.bad:hover{background:var(--badSoft)}
+.b.acc{background:linear-gradient(90deg,var(--acc),var(--acc2));border:0;color:#fff}
+.b.sm{padding:4px 10px;font-size:12px;border-radius:8px}
+.b:disabled{opacity:.5;cursor:default}
+input,select,textarea{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font:inherit;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #e5dbff;border-color:var(--acc)}
+select.auto{width:auto}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+.thumb{width:72px;height:72px;object-fit:cover;border-radius:12px;background:var(--soft);cursor:zoom-in;border:1px solid var(--line)}
+.av{width:36px;height:36px;border-radius:50%;object-fit:cover;background:var(--soft);border:1px solid var(--line);flex:none}
+.av.lg{width:72px;height:72px}
+.avph{width:36px;height:36px;border-radius:50%;background:var(--accSoft);color:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.empty{color:var(--muted);text-align:center;padding:36px 0}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.toolbar input{max-width:340px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:8px;font-weight:600;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:var(--shadow)}
+
+/* tablo */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:10px 12px;background:#fafafc;border-bottom:1px solid var(--line);font-weight:700}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.click{cursor:pointer}.tbl tr.click:hover td{background:#faf8ff}
+.tblwrap{overflow-x:auto;border-radius:16px}
+.who-cell{display:flex;align-items:center;gap:10px}
+.feat{border-color:#c9b5f8;box-shadow:0 0 0 1px rgba(124,58,237,.18),0 6px 18px rgba(124,58,237,.10)}
+
+/* galeri */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.tile img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--soft);cursor:zoom-in}
+.tile .tb{padding:8px 10px}
+
+/* grafik */
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:8px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bar i{display:block;width:100%;max-width:28px;background:linear-gradient(180deg,var(--acc),var(--acc2));border-radius:6px 6px 2px 2px;min-height:2px}
+.bar span{font-size:10px;color:var(--muted)}
+.bar em{font-style:normal;font-size:11px;font-weight:700}
+
+/* çekmece */
+.drawer-bg{position:fixed;inset:0;background:rgba(20,18,40,.35);z-index:20;display:none}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--bg);z-index:21;transform:translateX(100%);transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(20,18,40,.12)}
+.drawer.open{transform:none}
+.drawer header{display:flex;align-items:center;gap:10px;padding:14px 18px;background:var(--card);border-bottom:1px solid var(--line)}
+.drawer header b{font-size:16px}
+.drawer .body{padding:16px 18px 60px;overflow-y:auto}
+.x{margin-left:auto;border:0;background:var(--soft);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16151d;color:#fff;padding:10px 16px;border-radius:12px;display:none;z-index:40;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}
+.zoom img{max-width:94vw;max-height:94vh;border-radius:12px}
+.login{max-width:400px;margin:12vh auto;padding:0 16px}
+.login .card{padding:28px}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--soft);padding:12px;border-radius:10px;font-size:12px;border:1px solid var(--line)}
+.loading{color:var(--muted);padding:24px 0;text-align:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="drawer-bg" id="dbg"></div>
+<div class="drawer" id="drawer"><header><b id="dTitle"></b><button class="x" id="dClose">✕</button></header><div class="body" id="dBody"></div></div>
+<div class="toast" id="toast"></div>
+<div class="zoom" id="zoom"><img id="zoomImg" alt=""></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, startAfter, documentId, serverTimestamp, deleteField, arrayUnion, arrayRemove, Timestamp, getCountFromServer, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Firebase web ayarı. Gizli bilgi değildir: güvenliği Firestore kuralları sağlar (sadece admins listesindekiler yönetebilir).
+const firebaseConfig = {
+  apiKey: "AIzaSyDutWy1ZkjkuysJm9JqTQvpzGR59yiGJ88",
+  authDomain: "auraapp-75d0c.firebaseapp.com",
+  projectId: "auraapp-75d0c",
+  storageBucket: "auraapp-75d0c.firebasestorage.app",
+  messagingSenderId: "360997024792",
+  appId: "1:360997024792:ios:f6e070529f52bac9ae3f6d"
+};
+const PUSH = "https://noct-push.tunahanerd7.workers.dev/";
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// ================= yardımcılar =================
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uuid = () => crypto.randomUUID().toUpperCase();
+const toDate = (t) => { if (!t) return null; if (t.toDate) return t.toDate(); const d = new Date(t); return isNaN(d) ? null : d; };
+const fmt = (t) => { const d = toDate(t); return d ? d.toLocaleString("tr-TR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"; };
+const fmtDay = (t) => { const d = toDate(t); return d ? d.toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" }) : "—"; };
+const ago = (t) => {
+  const d = toDate(t); if (!d) return "—";
+  const s = (Date.now() - d) / 1000;
+  if (s < 0) return fmt(t);
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + " dk önce";
+  if (s < 86400) return Math.round(s / 3600) + " sa önce";
+  if (s < 86400 * 30) return Math.round(s / 86400) + " gün önce";
+  return fmtDay(t);
+};
+const daysLeft = (t) => { const d = toDate(t); return d ? Math.max(0, Math.ceil((d - Date.now()) / 864e5)) : 0; };
+const isFuture = (t) => { const d = toDate(t); return !!d && d > new Date(); };
+// Kullanıcı görselleri sadece kayıt içindeki resim verisinden gösterilir: dışarıdan adres (http) yüklenmez,
+// böylece biri profil fotoğrafı yerine kendi sitesinin adresini yazıp panelin açıldığını izleyemez.
+const src = (b64) => !b64 ? "" : (/^data:image\/(jpeg|png|webp|gif);base64,/.test(b64) ? b64 : (/^[A-Za-z0-9+/=\s]+$/.test(b64) ? "data:image/jpeg;base64," + b64 : ""));
+const img = (b64, cls = "thumb") => b64 ? `<img class="${cls}" src="${esc(src(b64))}" data-zoom alt="">` : "";
+const avatar = (u, lg) => u && u.profileImgBase64 ? `<img class="av ${lg ? "lg" : ""}" src="${esc(src(u.profileImgBase64))}" data-zoom alt="">` : `<div class="avph" ${lg ? 'style="width:72px;height:72px;font-size:26px"' : ""}>${esc(((u && u.username) || "?").slice(0, 1).toUpperCase())}</div>`;
+const mapLink = (lat, lon) => (lat || lon) ? `<a target="_blank" rel="noopener" href="https://maps.apple.com/?ll=${lat},${lon}&q=${lat},${lon}">Harita</a>` : "";
+const place = (b) => [b.district, b.province, b.country].filter(Boolean).join(", ");
+const trLower = (s) => String(s || "").toLocaleLowerCase("tr");
+const docs = (s) => s.docs.map((d) => ({ ...d.data(), id: d.id }));
+function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), ms); }
+async function guard(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { await fn(); } catch (e) { console.error(e); toast("Hata: " + (e.message || e), 5000); }
+  finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+document.addEventListener("click", (e) => {
+  const z = e.target.closest("[data-zoom]");
+  if (z) { e.stopPropagation(); $("#zoomImg").src = z.src; $("#zoom").style.display = "flex"; }
+}, true);
+$("#zoom").onclick = () => ($("#zoom").style.display = "none");
+async function notify(type, ref) {
+  try {
+    const t = await auth.currentUser.getIdToken();
+    await fetch(PUSH, { method: "POST", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ type, to: [], ref }) });
+  } catch (e) { console.warn("bildirim gönderilemedi", e); }
+}
+async function areaOf(lat, lon) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=tr&lat=${lat}&lon=${lon}`);
+    const a = (await r.json()).address || {};
+    const province = (a.province || a.state || a.city || "").replace(/ İli$/, "");
+    if (!province) return null;
+    return { country: a.country || "", province, district: a.town || a.county || a.city_district || a.municipality || a.suburb || province };
+  } catch { return null; }
+}
+const userCache = {};
+async function userOf(uid) {
+  if (!uid) return null;
+  if (!(uid in userCache)) { try { const s = await getDoc(doc(db, "users", uid)); userCache[uid] = s.exists() ? { ...s.data(), id: uid } : null; } catch { userCache[uid] = null; } }
+  return userCache[uid];
+}
+function fillUsers(root) {
+  root.querySelectorAll("[data-uname]").forEach(async (s) => {
+    const u = await userOf(s.dataset.uname);
+    s.textContent = u ? "@" + (u.username || "?") : (s.dataset.uname ? "silinmiş hesap" : "—");
+    if (u) { s.classList.add("ulink"); s.style.cursor = "pointer"; s.style.color = "var(--acc)"; s.onclick = (e) => { e.stopPropagation(); openUser(u.id); }; }
+  });
+}
+async function presenceOf(ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 10) {
+    const chunk = ids.slice(i, i + 10); if (!chunk.length) continue;
+    try { const s = await getDocs(query(collection(db, "presence"), where(documentId(), "in", chunk))); s.docs.forEach((d) => (out[d.id] = d.data())); } catch {}
+  }
+  return out;
+}
+const uname = (uid) => `<span data-uname="${esc(uid || "")}">…</span>`;
+function newBusiness({ id, ownerId = "", uniqueMapId = "", name, type = "Venue", lat = 0, lon = 0, address = "", tags = [] }) {
+  return {
+    id, ownerId, uniqueMapId, name, type, instagram: "", coordinateLat: Number(lat) || 0, coordinateLon: Number(lon) || 0,
+    logoBase64: "", description: "", musicStyle: "Mixed", tags, events: [], noctScore: 0, visitors: 0,
+    details: { about: "", address, phone: "", website: "", priceLevel: 0, entryFee: "", dressCode: "", minAge: 0, features: [], hours: [], menu: [], acceptsReservations: false, reservationInfo: "" },
+    viewCount: 0, checkInTotal: 0, followerCount: 0, checkInHours: {}
+  };
+}
+const PUBLIC_TYPES = ["Stadium", "Arena", "Sports Hall", "Concert Hall", "Theatre Hall", "Opera House", "Open-air Theatre", "Ancient Theatre", "Culture Center", "Museum", "Exhibition Center", "Convention Center", "Shopping Mall", "Square", "Park", "Festival Area", "Public Beach", "Pier & Waterfront", "Event Venue"];
+const ROLE_TR = { owner: "Sahip", manager: "Müdür", events: "Etkinlik sorumlusu", staff: "Çalışan" };
+const KIND_TR = { event: "Etkinlik", venue: "Mekân", artist: "Sanatçı" };
+const untilTs = (days) => Timestamp.fromMillis(Date.now() + days * 864e5);
+async function setFeatured(kind, ids, days) {
+  const v = days ? untilTs(days) : deleteField();
+  if (kind === "event") await updateDoc(doc(db, "businesses", ids.venueId), { ["featuredEvents." + ids.eventId]: v });
+  else if (kind === "venue") await updateDoc(doc(db, "businesses", ids.venueId), { featuredUntil: v });
+  else await updateDoc(doc(db, "creators", ids.creatorId), { featuredUntil: v });
+  // yerel kopyayı güncelle
+  const b = ids.venueId && S.biz.find((x) => x.id === ids.venueId);
+  if (b && kind === "event") { b.featuredEvents = b.featuredEvents || {}; if (days) b.featuredEvents[ids.eventId] = v; else delete b.featuredEvents[ids.eventId]; }
+  if (b && kind === "venue") b.featuredUntil = days ? v : null;
+  const c = ids.creatorId && (S.creators || []).find((x) => x.id === ids.creatorId);
+  if (c) c.featuredUntil = days ? v : null;
+}
+const daysSelect = (sel = 7) => `<select class="auto" data-days>${[1, 3, 7, 14, 30].map((d) => `<option value="${d}" ${d === sel ? "selected" : ""}>${d} gün</option>`).join("")}</select>`;
+function el(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+function card(parent, html, cls = "") { const d = el(`<div class="card ${cls}">${html}</div>`); parent.appendChild(d); fillUsers(d); return d; }
+function empty(parent, text) { parent.insertAdjacentHTML("beforeend", `<div class="empty">${text}</div>`); }
+
+// ================= durum =================
+const S = { changes: [], threads: [], page: "overview", biz: [], venueClaims: [], creatorClaims: [], gigs: [], reports: [], banned: [], featureReqs: [], creators: null, bannedSet: new Set() };
+const unmanaged = (b) => b.isPublic && !b.ownerId && !Object.keys(b.team || {}).length && !(b.teamIds || []).length;
+const PAGES = [
+  { g: "Genel", k: "overview", ic: "◎", t: "Genel bakış", v: viewOverview },
+  { g: "Onay bekleyenler", k: "claims", ic: "🏠", t: "Mekân başvuruları", n: () => S.venueClaims.length, v: viewClaims },
+  { g: "Onay bekleyenler", k: "changes", ic: "📍", t: "Adres değişiklikleri", n: () => S.changes.length, v: viewChanges },
+  { g: "Onay bekleyenler", k: "creatorClaims", ic: "🎤", t: "Sanatçı başvuruları", n: () => S.creatorClaims.length, v: viewCreatorClaims },
+  { g: "Onay bekleyenler", k: "gigs", ic: "📅", t: "Etkinlik önerileri", n: () => S.gigs.length, v: viewGigs },
+  { g: "Onay bekleyenler", k: "featured", ic: "✦", t: "Öne çıkarma", n: () => S.featureReqs.length, v: viewFeatured },
+  { g: "Onay bekleyenler", k: "reports", ic: "⚑", t: "Şikâyetler", n: () => S.reports.length, v: viewReports },
+  { g: "Onay bekleyenler", k: "inbox", ic: "✉", t: "Mesajlar", n: () => S.threads.filter((t) => (t.unreadAdmin || 0) > 0).length, v: viewInbox },
+  { g: "Veriler", k: "users", ic: "👤", t: "Kullanıcılar", v: viewUsers },
+  { g: "Veriler", k: "venues", ic: "🍸", t: "Mekânlar", v: viewVenues },
+  { g: "Veriler", k: "creators", ic: "🎧", t: "Sanatçılar", v: viewCreators },
+  { g: "Veriler", k: "events", ic: "🎟", t: "Etkinlikler", v: viewEvents },
+  { g: "Veriler", k: "moments", ic: "📸", t: "Paylaşımlar", v: viewMoments },
+  { g: "Veriler", k: "places", ic: "🏟", t: "Kamuya açık alanlar", v: viewPlaces },
+  { g: "Markalar ve seriler", k: "brands", ic: "✺", t: "Markalar", n: () => (S.brandApps || []).length, v: viewBrands },
+  { g: "Markalar ve seriler", k: "links", ic: "⛓", t: "Marka bağlantıları", n: () => (S.links || []).filter((l) => l.status === "pending").length, v: viewLinks },
+  { g: "Markalar ve seriler", k: "series", ic: "〰", t: "Seriler", v: viewSeries },
+  { g: "Sistem", k: "banned", ic: "⛔", t: "Askıdakiler", v: viewBanned },
+  { g: "Sistem", k: "tools", ic: "⚙", t: "Araçlar", v: viewTools }
+];
+
+// ================= giriş =================
+function renderLogin(msg = "") {
+  $("#app").innerHTML = `
+  <div class="login"><div class="card">
+    <div style="font-size:38px;font-weight:800;letter-spacing:-1px" class="grad">Noct</div>
+    <p class="muted" style="margin-top:2px">Yönetim paneli · sadece yetkili hesaplar</p>
+    <label>E-posta</label><input id="em" type="email" autocomplete="username">
+    <label>Şifre</label><input id="pw" type="password" autocomplete="current-password">
+    <div class="btns"><button class="b acc" id="go" style="flex:1;padding:10px">Giriş yap</button></div>
+    <div class="btns" style="margin-top:8px"><button class="b" id="gg" style="flex:1;padding:10px">Google ile giriş</button></div>
+    <p id="lmsg" style="color:var(--bad);font-size:13px">${esc(msg)}</p>
+  </div></div>`;
+  $("#go").onclick = () => guard($("#go"), () => signInWithEmailAndPassword(auth, $("#em").value.trim(), $("#pw").value));
+  $("#pw").onkeydown = (e) => { if (e.key === "Enter") $("#go").click(); };
+  $("#gg").onclick = () => guard($("#gg"), () => signInWithPopup(auth, new GoogleAuthProvider()));
+}
+onAuthStateChanged(auth, async (user) => {
+  if (!user) return renderLogin();
+  $("#app").innerHTML = `<div class="loading">Kontrol ediliyor…</div>`;
+  let ok = false;
+  try { ok = (await getDoc(doc(db, "admins", user.uid))).exists(); } catch {}
+  if (!ok) { await signOut(auth); return renderLogin("Bu hesabın yönetim yetkisi yok."); }
+  renderShell();
+  await loadCore();
+});
+function renderShell() {
+  const groups = [...new Set(PAGES.map((p) => p.g))];
+  $("#app").innerHTML = `
+  <div class="layout">
+    <aside>
+      <div class="brand"><b class="grad">Noct</b><span>Yönetim</span></div>
+      ${groups.map((g) => `<div class="navgroup">${g}</div>` + PAGES.filter((p) => p.g === g).map((p) => `<button class="navbtn" data-p="${p.k}"><span class="ic">${p.ic}</span>${p.t}<span class="cnt" data-c="${p.k}" style="display:none"></span></button>`).join("")).join("")}
+    </aside>
+    <div class="content">
+      <div class="topbar"><h1 id="ptitle"></h1><div class="sp"></div><span class="who">${esc(auth.currentUser.email || "")}</span>
+        <button class="b" id="rf">↻ Yenile</button><button class="b" id="so">Çıkış</button></div>
+      <div class="mobilenav">${PAGES.map((p) => `<button data-p="${p.k}">${p.t}<span data-c="${p.k}"></span></button>`).join("")}</div>
+      <main id="main"><div class="loading">Yükleniyor…</div></main>
+    </div>
+  </div>`;
+  document.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => go(b.dataset.p)));
+  $("#so").onclick = () => signOut(auth);
+  $("#rf").onclick = () => guard($("#rf"), async () => { S.creators = null; S.usersPage = null; await loadCore(); });
+}
+function go(k) { S.page = k; render(); window.scrollTo(0, 0); }
+function renderNav() {
+  for (const p of PAGES) {
+    const n = p.n ? p.n() : 0;
+    document.querySelectorAll(`[data-c="${p.k}"]`).forEach((c) => {
+      if (c.classList.contains("cnt")) { c.textContent = n; c.style.display = n ? "" : "none"; }
+      else c.textContent = n ? ` (${n})` : "";
+    });
+  }
+  document.querySelectorAll("[data-p]").forEach((b) => b.classList.toggle("on", b.dataset.p === S.page));
+}
+function render() {
+  renderNav();
+  const p = PAGES.find((x) => x.k === S.page);
+  $("#ptitle").textContent = p.t;
+  const m = $("#main"); m.innerHTML = "";
+  p.v(m);
+}
+
+// ================= yükleme =================
+async function loadCore() {
+  const pend = (c) => getDocs(query(collection(db, c), where("status", "==", "pending")));
+  const [vc, cc, rp, bn, fr, bz] = await Promise.all([
+    pend("venueClaims"), pend("creatorClaims"),
+    getDocs(query(collection(db, "reports"), where("status", "==", "open"), limit(200))),
+    getDocs(query(collection(db, "banned"), limit(500))),
+    pend("featureRequests"),
+    getDocs(collection(db, "businesses"))
+  ]);
+  try { S.changes = docs(await getDocs(query(collection(db, "venueChanges"), where("status", "==", "pending")))); } catch { S.changes = []; }
+  try { await loadBrandApps(); } catch { S.brandApps = []; }
+  try { S.threads = docs(await getDocs(query(collection(db, "support"), orderBy("lastAt", "desc"), limit(150)))); } catch { S.threads = []; }
+  const byOld = (a, b) => (toDate(a.createdAt) || 0) - (toDate(b.createdAt) || 0);
+  S.venueClaims = docs(vc).sort(byOld);
+  S.creatorClaims = docs(cc).sort(byOld);
+  S.reports = docs(rp).sort((a, b) => -byOld(a, b));
+  S.banned = docs(bn).sort((a, b) => -byOld(a, b));
+  S.bannedSet = new Set(S.banned.map((b) => b.id));
+  S.featureReqs = docs(fr).sort(byOld);
+  S.biz = docs(bz).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+  const um = S.biz.filter(unmanaged).slice(0, 150);
+  const gs = await Promise.all(um.map((b) => getDocs(query(collection(db, "businesses", b.id, "gigRequests"), where("status", "==", "pending"))).catch(() => null)));
+  S.gigs = gs.flatMap((s) => (s ? docs(s) : [])).sort((a, b) => (toDate(a.startTime) || 0) - (toDate(b.startTime) || 0));
+  render();
+}
+async function loadCreators() {
+  if (!S.creators) S.creators = docs(await getDocs(collection(db, "creators"))).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+  return S.creators;
+}
+const venues = () => S.biz.filter((b) => !b.isPublic);
+const publics = () => S.biz.filter((b) => b.isPublic);
+function allEvents() {
+  const out = [];
+  for (const b of S.biz) for (const e of b.events || []) out.push({ ...e, venue: b, featured: isFuture((b.featuredEvents || {})[e.id]) });
+  return out;
+}
+
+// ================= çekmece =================
+function openDrawer(title, build) {
+  $("#dTitle").textContent = title;
+  const body = $("#dBody"); body.innerHTML = `<div class="loading">Yükleniyor…</div>`;
+  $("#drawer").classList.add("open"); $("#dbg").style.display = "block";
+  Promise.resolve(build(body)).catch((e) => { body.innerHTML = `<div class="empty">Hata: ${esc(e.message || e)}</div>`; });
+}
+function closeDrawer() { $("#drawer").classList.remove("open"); $("#dbg").style.display = "none"; }
+$("#dClose").onclick = closeDrawer; $("#dbg").onclick = closeDrawer;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); $("#zoom").style.display = "none"; } });
+
+// ================= GENEL BAKIŞ =================
+async function viewOverview(m) {
+  const pending = S.venueClaims.length + S.creatorClaims.length + S.gigs.length + S.featureReqs.length + S.reports.length;
+  m.innerHTML = `
+    <div class="stats" id="st1">
+      ${statBox("Bekleyen işler", pending, "Onay ve şikâyet", pending ? "alert" : "", pending ? (S.venueClaims.length ? "claims" : S.creatorClaims.length ? "creatorClaims" : S.gigs.length ? "gigs" : S.featureReqs.length ? "featured" : "reports") : "")}
+      ${statBox("Kullanıcı", "…", "", "", "users", "cUsers")}
+      ${statBox("Yeni (7 gün)", "…", "", "", "users", "cNew")}
+      ${statBox("Aktif (24 saat)", "…", "", "", "users", "cActive")}
+      ${statBox("Mekân", venues().length, `${venues().filter((v) => v.ownerId).length} sahipli`, "", "venues")}
+      ${statBox("Kamuya açık alan", publics().length, "", "", "places")}
+      ${statBox("Sanatçı", "…", "", "", "creators", "cCreators")}
+      ${statBox("Yaklaşan etkinlik", allEvents().filter((e) => isFuture(e.endTime || e.startTime) && !e.isCancelled).length, "", "", "events")}
+      ${statBox("Paylaşım (24 saat)", "…", "", "", "moments", "cMoments")}
+      ${statBox("Askıdaki hesap", S.banned.length, "", "", "banned")}
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Son 14 gün · yeni kayıtlar</h2><div class="bars" id="chart"><div class="loading" style="width:100%">…</div></div></div>
+      <div class="card"><h2>Bekleyen işler</h2>
+        ${[["claims", "Mekân başvuruları", S.venueClaims.length], ["creatorClaims", "Sanatçı başvuruları", S.creatorClaims.length], ["gigs", "Etkinlik önerileri", S.gigs.length], ["featured", "Öne çıkarma talepleri", S.featureReqs.length], ["reports", "Açık şikâyetler", S.reports.length]]
+          .map(([k, t, n]) => `<div class="row" style="align-items:center;padding:7px 0;border-bottom:1px solid var(--line)"><div class="grow">${t}</div>${n ? `<span class="chip bad">${n}</span>` : `<span class="chip ok">Yok</span>`}<button class="b sm" data-go="${k}">Aç</button></div>`).join("")}
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Son kayıt olanlar</h2><div id="lastUsers"><div class="loading">…</div></div></div>
+      <div class="card"><h2>En çok takip edilen mekânlar</h2>
+        ${venues().slice().sort((a, b) => (b.followerCount || 0) - (a.followerCount || 0)).slice(0, 8).map((v) => `<div class="row" style="align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" data-v="${v.id}"><div class="grow"><b>${esc(v.name)}</b> <span class="muted">${esc(v.province || "")}</span></div><span class="muted">${v.followerCount || 0} takipçi · ${v.checkInTotal || 0} check-in</span></div>`).join("") || `<div class="muted">Henüz mekân yok.</div>`}
+      </div>
+    </div>`;
+  m.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  m.querySelectorAll(".stat[data-go2]").forEach((b) => (b.onclick = () => go(b.dataset.go2)));
+  m.querySelectorAll("[data-v]").forEach((r) => (r.onclick = () => openVenue(r.dataset.v)));
+  const cnt = async (q) => { try { return (await getCountFromServer(q)).data().count; } catch { return "—"; } };
+  const set = (id, v) => { const e = $("#" + id + " .v"); if (e) e.textContent = typeof v === "number" ? v.toLocaleString("tr-TR") : v; };
+  const now = Date.now();
+  cnt(collection(db, "users")).then((v) => set("cUsers", v));
+  cnt(query(collection(db, "users"), where("joinDate", ">=", Timestamp.fromMillis(now - 7 * 864e5)))).then((v) => set("cNew", v));
+  cnt(query(collection(db, "presence"), where("lastSeenAt", ">=", Timestamp.fromMillis(now - 864e5)))).then((v) => set("cActive", v));
+  cnt(collection(db, "creators")).then((v) => set("cCreators", v));
+  cnt(query(collection(db, "moments"), where("timestamp", ">=", Timestamp.fromMillis(now - 864e5)))).then((v) => set("cMoments", v));
+  // grafik: son 14 gün
+  (async () => {
+    const days = [];
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    for (let i = 13; i >= 0; i--) { const a = new Date(start); a.setDate(a.getDate() - i); const b = new Date(a); b.setDate(b.getDate() + 1); days.push([a, b]); }
+    const vals = await Promise.all(days.map(([a, b]) => cnt(query(collection(db, "users"), where("joinDate", ">=", Timestamp.fromDate(a)), where("joinDate", "<", Timestamp.fromDate(b))))));
+    const nums = vals.map((v) => (typeof v === "number" ? v : 0));
+    const max = Math.max(1, ...nums);
+    const c = $("#chart"); if (!c) return;
+    c.innerHTML = days.map(([a], i) => `<div class="bar" title="${a.toLocaleDateString("tr-TR")}: ${nums[i]}"><em>${nums[i] || ""}</em><i style="height:${(nums[i] / max) * 80}%"></i><span>${a.getDate()}</span></div>`).join("");
+  })();
+  // son kayıtlar
+  (async () => {
+    const s = await getDocs(query(collection(db, "users"), orderBy("joinDate", "desc"), limit(8)));
+    const box = $("#lastUsers"); if (!box) return;
+    const us = docs(s); us.forEach((u) => (userCache[u.id] = u));
+    box.innerHTML = us.map((u) => `<div class="row" style="align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" data-u="${u.id}">${avatar(u)}<div class="grow"><b>@${esc(u.username)}</b></div><span class="muted">${ago(u.joinDate)}</span></div>`).join("") || `<div class="muted">Yok.</div>`;
+    box.querySelectorAll("[data-u]").forEach((r) => (r.onclick = () => openUser(r.dataset.u)));
+  })();
+}
+function statBox(l, v, s = "", cls = "", goTo = "", id = "") {
+  return `<div class="stat ${cls} ${goTo ? "link" : ""}" ${goTo ? `data-go2="${goTo}"` : ""} ${id ? `id="${id}"` : ""}><div class="l">${l}</div><div class="v">${typeof v === "number" ? v.toLocaleString("tr-TR") : v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
+}
+
+// ================= MEKÂN BAŞVURULARI =================
+const T_APPROVE = [
+  ["Onay", "Tebrikler! {v} başvurun onaylandı 🎉 Mekânın artık Noct'ta seninle. Profilinin üstündeki hesap değiştiriciden işletme paneline geçebilirsin."],
+  ["Onay (ekip)", "{v} başvurun onaylandı ✓ Artık mekânın ekibindesin. İşletme paneline profilinin üstündeki hesap değiştiriciden ulaşabilirsin."]
+];
+const T_REJECT = [
+  ["Belge okunamadı", "{v} başvurunu şimdilik onaylayamadık: yüklediğin belge okunamıyor. Düz bir zeminde, iyi ışıkta net bir fotoğrafla yeniden başvurabilirsin."],
+  ["Belge eşleşmiyor", "{v} başvurunu onaylayamadık: belgedeki işletme adı ya da adresi mekânla eşleşmiyor. Mekânın adına kayıtlı bir belgeyle yeniden başvurabilirsin."],
+  ["Yetki doğrulanamadı", "{v} başvurunda mekânı yönetme yetkini doğrulayamadık. Mekân sahibinden imzalı bir yetki yazısıyla yeniden başvurabilirsin."],
+  ["Zaten ekibi var", "{v} için zaten bir yönetici ekip var. Ekipten seni uygulama içinden davet etmelerini isteyebilirsin."],
+  ["Ulaşılamadı", "{v} başvurunu doğrulamak için seni aradık ama ulaşamadık. Doğru telefon numarasıyla yeniden başvurabilirsin."]
+];
+const T_DOCS = [
+  ["Mekân belgesi", "{v} başvurun için mekânın adına kayıtlı bir belge daha yükler misin? Vergi levhası, işletme ruhsatı ya da faaliyet belgesi olabilir."],
+  ["Yetki yazısı", "{v} başvurunda mekânın sahibi değilsen, sahibinden imzalı bir yetki yazısı yükler misin?"],
+  ["Daha net fotoğraf", "{v} başvurunda yüklediğin belge tam okunmuyor. Düz bir zeminde, iyi ışıkta daha net bir fotoğraf yükler misin?"]
+];
+// Hazır metin seçilebilen yazma kutusu
+function composer(parent, { title, templates, venue, button, cls = "acc", onSend }) {
+  const fill = (t) => t.replaceAll("{v}", venue || "");
+  const box = el(`<div class="card" style="background:#fafafc;margin-top:12px">
+    <b>${esc(title)}</b>
+    <div class="btns" style="margin-top:8px">${templates.map((t, i) => `<button class="b sm" data-t="${i}">${esc(t[0])}</button>`).join("")}</div>
+    <textarea style="margin-top:10px;min-height:90px" placeholder="Mesajını yaz ya da hazır metin seç…"></textarea>
+    <div class="btns"><button class="b ${cls}" data-a="send">${esc(button)}</button><button class="b" data-a="x">Vazgeç</button>
+      <span class="muted">Kullanıcı bunu Ayarlar → Noct'tan mesajlar'da görür.</span></div></div>`);
+  const ta = $("textarea", box);
+  box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { ta.value = fill(templates[+b.dataset.t][1]); ta.focus(); }));
+  if (templates.length) ta.value = fill(templates[0][1]);
+  $('[data-a="x"]', box).onclick = () => box.remove();
+  $('[data-a="send"]', box).onclick = (e) => guard(e.target, async () => {
+    const t = ta.value.trim(); if (!t) throw new Error("Mesaj boş olamaz");
+    await onSend(t); box.remove();
+  });
+  parent.querySelectorAll(".composerbox").forEach((x) => x.remove());
+  box.classList.add("composerbox");
+  parent.appendChild(box);
+  return box;
+}
+// Noct ekibi adına mesaj
+async function sendNoct(uid, text, extra = {}, push = true) {
+  const u = await userOf(uid);
+  await setDoc(doc(collection(db, "support", uid, "messages")), { from: "noct", text, createdAt: serverTimestamp(), ...extra });
+  await setDoc(doc(db, "support", uid), { uid, username: (u && u.username) || "", lastAt: serverTimestamp(), lastFrom: "noct",
+    lastText: text.slice(0, 120), unreadUser: increment(1), unreadAdmin: 0 }, { merge: true });
+  if (push) notify("supportMessage", { uid });
+}
+async function deleteClaimDocs(id) {
+  const s = await getDocs(collection(db, "venueClaims", id, "docs")).catch(() => null);
+  if (s) await Promise.all(s.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+}
+const DOC_TR = { tax: "Vergi levhası", license: "İşletme ruhsatı", registry: "Ticaret sicil / faaliyet", authorization: "Yetki yazısı", other: "Diğer" };
+function viewClaims(m) {
+  if (!S.venueClaims.length) return empty(m, "Bekleyen mekân başvurusu yok. 🎉");
+  for (const c of S.venueClaims) {
+    const d = card(m, `
+      <div class="row"><div class="grow">
+        <div class="title">${esc(c.venueName)} <span class="chip p">${esc(ROLE_TR[c.role] || c.role)}</span> ${c.venueId ? `<span class="chip">Noct'ta kayıtlı yer</span>` : `<span class="chip warn">Yeni mekân açılacak</span>`} ${c.needsDocs ? `<span class="chip warn">Ek belge bekleniyor</span>` : ""}</div>
+        <div class="muted">${ago(c.createdAt)}</div>
+        <div class="kv">
+          <b>Başvuran</b><span>${esc(c.fullName)} · ${uname(c.userId)}</span>
+          <b>Telefon</b><span>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : "—"}</span>
+          <b>Tür</b><span>${esc(c.venueType || "—")}</span>
+          <b>Adres</b><span>${esc(c.venueAddress || "—")} ${mapLink(c.lat, c.lon)}</span>
+          ${c.note ? `<b>Not</b><span>${esc(c.note)}</span>` : ""}
+          ${c.reservationMode ? `<b>Rezervasyon</b><span>${({ off: "Almıyor", optional: "İsteğe bağlı", required: "Zorunlu (sadece rezervasyonla)" })[c.reservationMode] || "—"}</span>` : ""}
+          <b>Belgeler</b><span data-docs><span class="muted">yükleniyor…</span></span>
+        </div></div></div>
+      <div class="btns"><button class="b ok" data-a="ok">Onayla…</button><button class="b" data-a="docs">Ek belge iste…</button><button class="b bad" data-a="no">Reddet…</button><button class="b" data-a="msg">Mesaj yaz…</button></div>`);
+    // belgeler
+    getDocs(collection(db, "venueClaims", c.id, "docs")).then((s) => {
+      const box = $("[data-docs]", d);
+      const list = docs(s).sort((a, b) => (toDate(a.createdAt) || 0) - (toDate(b.createdAt) || 0));
+      box.innerHTML = list.length ? `<div class="row" style="gap:8px">${list.map((x) => `<div style="text-align:center">${img(x.img)}<div class="muted" style="font-size:11px">${esc(DOC_TR[x.type] || x.type)}</div></div>`).join("")}</div>`
+                                  : `<span class="chip bad">Belge yok</span>`;
+    }).catch(() => { $("[data-docs]", d).innerHTML = `<span class="chip bad">Okunamadı</span>`; });
+    $('[data-a="ok"]', d).onclick = () => composer(d, { title: "Onay mesajı", templates: T_APPROVE, venue: c.venueName, button: "Onayla ve gönder", cls: "ok",
+      onSend: async (t) => { await approveClaim(c); await sendNoct(c.userId, t, { claimId: c.id }, false); await deleteClaimDocs(c.id); toast("Onaylandı: " + c.venueName); } });
+    $('[data-a="no"]', d).onclick = () => composer(d, { title: "Red nedeni", templates: T_REJECT, venue: c.venueName, button: "Reddet ve gönder", cls: "bad",
+      onSend: async (t) => {
+        await updateDoc(doc(db, "venueClaims", c.id), { status: "rejected", adminNote: t.slice(0, 200), reviewedAt: serverTimestamp() });
+        await sendNoct(c.userId, t, { claimId: c.id }, false); await deleteClaimDocs(c.id);
+        S.venueClaims = S.venueClaims.filter((x) => x.id !== c.id); render();
+        notify("claimResult", { col: "venueClaims", id: c.id }); toast("Reddedildi");
+      } });
+    $('[data-a="docs"]', d).onclick = () => composer(d, { title: "Ek belge iste", templates: T_DOCS, venue: c.venueName, button: "Belge iste",
+      onSend: async (t) => {
+        await updateDoc(doc(db, "venueClaims", c.id), { needsDocs: true });
+        await sendNoct(c.userId, t, { claimId: c.id, action: "docs" });
+        c.needsDocs = true; render(); toast("Ek belge istendi");
+      } });
+    $('[data-a="msg"]', d).onclick = () => composer(d, { title: "Mesaj", templates: [], venue: c.venueName, button: "Gönder",
+      onSend: async (t) => { await sendNoct(c.userId, t, { claimId: c.id }); toast("Gönderildi"); } });
+  }
+}
+async function approveClaim(c) {
+  const role = ["owner", "manager", "events", "staff"].includes(c.role) ? c.role : "staff";
+  let venueId = c.venueId || "";
+  if (!venueId && c.uniqueMapId) {
+    const s = await getDocs(query(collection(db, "businesses"), where("uniqueMapId", "==", c.uniqueMapId), limit(1)));
+    if (!s.empty) venueId = s.docs[0].id;
+  }
+  if (!venueId) {
+    const id = uuid();
+    const d = newBusiness({ id, ownerId: role === "owner" ? c.userId : "", uniqueMapId: c.uniqueMapId || "", name: c.venueName, type: c.venueType || "Venue", lat: c.lat, lon: c.lon, address: c.venueAddress || "" });
+    if (role !== "owner") { d.team = { [c.userId]: role }; d.teamIds = [c.userId]; }
+    const a = await areaOf(c.lat, c.lon); if (a) Object.assign(d, a);
+    await setDoc(doc(db, "businesses", id), d);
+    S.biz.push(d);
+    venueId = id;
+  } else {
+    const ref = doc(db, "businesses", venueId);
+    const snap = await getDoc(ref);
+    const existingOwner = (snap.exists() && snap.data().ownerId) || "";
+    const data = { ["teamInvites." + c.userId]: deleteField(), invitedIds: arrayRemove(c.userId) };
+    if (role === "owner" && (!existingOwner || existingOwner === c.userId)) {
+      data.ownerId = c.userId; data["team." + c.userId] = deleteField(); data.teamIds = arrayRemove(c.userId);
+    } else { data["team." + c.userId] = role; data.teamIds = arrayUnion(c.userId); }
+    await updateDoc(ref, data);
+  }
+  // Başvuruda sorulan rezervasyon modu: yeni açılan ya da sahibi olmayan mekâna işlenir
+  if (["optional", "required"].includes(c.reservationMode) && ["owner", "manager"].includes(role)) {
+    const bref = doc(db, "businesses", venueId);
+    const bs = await getDoc(bref);
+    const b = bs.exists() ? bs.data() : {};
+    if (!b.ownerId || b.ownerId === c.userId) {
+      await updateDoc(bref, { "details.acceptsReservations": true, "details.reservationRequired": c.reservationMode === "required" }).catch(() => {});
+    }
+  }
+  await updateDoc(doc(db, "venueClaims", c.id), { status: "approved", venueId, reviewedAt: serverTimestamp() });
+  S.venueClaims = S.venueClaims.filter((x) => x.id !== c.id); render();
+  notify("claimResult", { col: "venueClaims", id: c.id });
+}
+
+// ================= ADRES DEĞİŞİKLİKLERİ =================
+const T_ADDR_OK = [["Onay", "{v} için adres değişikliğin onaylandı ✓ Yeni adres haritada ve mekân sayfanda görünüyor."]];
+const T_ADDR_NO = [
+  ["Belge yetersiz", "{v} için adres değişikliğini onaylayamadık: belgede yeni adres görünmüyor ya da okunmuyor. Yeni adresi gösteren bir belgeyle tekrar isteyebilirsin."],
+  ["Adres eşleşmiyor", "{v} için adres değişikliğini onaylayamadık: seçtiğin adres belgedeki adresle eşleşmiyor."]
+];
+function viewChanges(m) {
+  if (!S.changes.length) return empty(m, "Bekleyen adres değişikliği yok.");
+  for (const c of S.changes) {
+    const b = S.biz.find((x) => x.id === c.bizId) || {};
+    const d = card(m, `
+      <div class="title">${esc(c.venueName)} <span class="chip p">Adres değişikliği</span></div>
+      <div class="muted">${uname(c.userId)} · ${ago(c.createdAt)}</div>
+      <div class="kv">
+        <b>Eski adres</b><span>${esc(c.oldAddress || "—")} ${mapLink(b.coordinateLat, b.coordinateLon)}</span>
+        <b>Yeni adres</b><span><b style="color:var(--text)">${esc(c.newAddress)}</b> ${mapLink(c.lat, c.lon)}</span>
+        ${c.note ? `<b>Not</b><span>${esc(c.note)}</span>` : ""}
+        <b>Belgeler</b><span data-docs><span class="muted">yükleniyor…</span></span>
+      </div>
+      <div class="btns"><button class="b ok" data-a="ok">Onayla…</button><button class="b bad" data-a="no">Reddet…</button><button class="b" data-a="v">Mekânı aç</button></div>`);
+    getDocs(collection(db, "venueChanges", c.id, "docs")).then((s) => {
+      const list = docs(s);
+      $("[data-docs]", d).innerHTML = list.length ? `<div class="row" style="gap:8px">${list.map((x) => `<div style="text-align:center">${img(x.img)}<div class="muted" style="font-size:11px">${esc(DOC_TR[x.type] || x.type)}</div></div>`).join("")}</div>` : `<span class="chip bad">Belge yok</span>`;
+    }).catch(() => {});
+    const delDocs = async () => { const s = await getDocs(collection(db, "venueChanges", c.id, "docs")).catch(() => null); if (s) await Promise.all(s.docs.map((x) => deleteDoc(x.ref).catch(() => {}))); };
+    const done = () => { S.changes = S.changes.filter((x) => x.id !== c.id); render(); };
+    $('[data-a="v"]', d).onclick = () => openVenue(c.bizId);
+    $('[data-a="ok"]', d).onclick = () => composer(d, { title: "Onay mesajı", templates: T_ADDR_OK, venue: c.venueName, button: "Onayla ve gönder", cls: "ok",
+      onSend: async (t) => {
+        const data = { "details.address": c.newAddress, coordinateLat: Number(c.lat), coordinateLon: Number(c.lon) };
+        const a = await areaOf(c.lat, c.lon); if (a) Object.assign(data, a);
+        await updateDoc(doc(db, "businesses", c.bizId), data);
+        if (b.id) Object.assign(b, { coordinateLat: Number(c.lat), coordinateLon: Number(c.lon), details: { ...(b.details || {}), address: c.newAddress } });
+        await updateDoc(doc(db, "venueChanges", c.id), { status: "approved", reviewedAt: serverTimestamp() });
+        await delDocs(); await sendNoct(c.userId, t); done(); toast("Adres güncellendi");
+      } });
+    $('[data-a="no"]', d).onclick = () => composer(d, { title: "Red nedeni", templates: T_ADDR_NO, venue: c.venueName, button: "Reddet ve gönder", cls: "bad",
+      onSend: async (t) => {
+        await updateDoc(doc(db, "venueChanges", c.id), { status: "rejected", adminNote: t.slice(0, 200), reviewedAt: serverTimestamp() });
+        await delDocs(); await sendNoct(c.userId, t); done(); toast("Reddedildi");
+      } });
+  }
+}
+
+// ================= SANATÇI BAŞVURULARI =================
+function viewCreatorClaims(m) {
+  if (!S.creatorClaims.length) return empty(m, "Bekleyen sanatçı / organizatör / menajer başvurusu yok. 🎉");
+  for (const c of S.creatorClaims) {
+    const ig = String(c.instagram || "").replace("@", "").trim();
+    const igUrl = ig ? (ig.startsWith("http") ? ig : "https://instagram.com/" + ig) : "";
+    const d = card(m, `
+      <div class="title">${esc(c.name)} <span class="chip p">${c.kind === "manager" ? "Menajer" : c.kind === "organizer" ? "Organizatör" : "Sanatçı · " + esc(c.kind)}</span></div>
+      <div class="muted">${uname(c.userId)} · ${ago(c.createdAt)}</div>
+      <div class="kv">
+        <b>Instagram</b><span>${igUrl ? `<a target="_blank" rel="noopener" href="${esc(igUrl)}">${esc(c.instagram)}</a>` : "—"}</span>
+        <b>Doğrulama kodu</b><span><b style="color:var(--text);font-size:15px">${esc(c.code)}</b> <span class="muted">· Instagram biyografisinde ya da DM'de olmalı</span></span>
+        ${c.city ? `<b>Şehir</b><span>${esc(c.city)}</span>` : ""}
+        ${(c.genres || []).length ? `<b>Türler</b><span>${c.genres.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}</span>` : ""}
+        ${c.musicLink ? `<b>${c.kind === "manager" || c.kind === "organizer" ? "Web sitesi" : "Müzik / video"}</b><span><a target="_blank" rel="noopener" href="${esc(c.musicLink)}">${esc(c.musicLink)}</a></span>` : ""}
+        ${c.extraLink ? `<b>Ek bağlantı</b><span><a target="_blank" rel="noopener" href="${esc(c.extraLink)}">${esc(c.extraLink)}</a></span>` : ""}
+        ${c.followers ? `<b>Takipçi</b><span>${esc(c.followers)}</span>` : ""}
+        ${c.note ? `<b>Not</b><span>${esc(c.note)}</span>` : ""}
+      </div>
+      <div class="btns"><button class="b ok" data-a="ok">Onayla</button><button class="b bad" data-a="no">Reddet</button></div>`);
+    $('[data-a="ok"]', d).onclick = (e) => guard(e.target, async () => { await approveCreator(c); toast("Onaylandı: " + c.name); });
+    $('[data-a="no"]', d).onclick = (e) => {
+      const r = prompt("Red sebebi (başvurana gösterilir, boş bırakılabilir):", ""); if (r === null) return;
+      guard(e.target, async () => {
+        const data = { status: "rejected" }; if (r.trim()) data.rejectReason = r.trim().slice(0, 200);
+        await updateDoc(doc(db, "creatorClaims", c.id), data);
+        S.creatorClaims = S.creatorClaims.filter((x) => x.id !== c.id); render();
+        notify("claimResult", { col: "creatorClaims", id: c.id }); toast("Reddedildi");
+      });
+    };
+  }
+}
+async function approveCreator(c) {
+  const cr = { id: c.userId, ownerId: c.userId, name: c.name, kind: c.kind || "other", followerCount: 0, verified: true, createdAt: serverTimestamp() };
+  if (c.genres) cr.genres = c.genres;
+  if (c.city) cr.city = c.city;
+  if (c.instagram) cr.instagram = c.instagram;
+  const m = c.musicLink || "";
+  if (m.includes("spotify")) cr.spotify = m; else if (m.includes("soundcloud")) cr.soundcloud = m; else if (m.includes("youtu")) cr.youtube = m;
+  const u = await userOf(c.userId);
+  if (u && u.profileImgBase64) cr.img = u.profileImgBase64;
+  await setDoc(doc(db, "creators", c.userId), cr);
+  await updateDoc(doc(db, "creatorClaims", c.id), { status: "approved", creatorId: c.userId });
+  S.creatorClaims = S.creatorClaims.filter((x) => x.id !== c.id); S.creators = null; render();
+  notify("claimResult", { col: "creatorClaims", id: c.id });
+}
+
+// ================= ETKİNLİK ÖNERİLERİ =================
+function viewGigs(m) {
+  m.insertAdjacentHTML("beforeend", `<p class="muted" style="margin-top:0">Sahibi olmayan kamuya açık alanlara (stadyum, meydan, park…) gelen öneriler. Sahibi olan yerlerin önerilerine kendi ekipleri bakar.</p>`);
+  if (!S.gigs.length) return empty(m, "Bekleyen etkinlik önerisi yok.");
+  for (const g of S.gigs) {
+    const d = card(m, `
+      <div class="row">${img(g.posterBase64)}
+        <div class="grow">
+          <div class="title">${esc(g.title)} ${g.changeOf ? `<span class="chip p">Değişiklik isteği</span>` : ""}</div>
+          <div class="muted">${esc(g.venueName)} · ${esc(g.creatorName)} (${uname(g.ownerId)})</div>
+          <div class="kv">
+            <b>Başlangıç</b><span>${fmt(g.startTime)}</span><b>Bitiş</b><span>${fmt(g.endTime)}</span>
+            ${g.category ? `<b>Tür</b><span>${esc(g.category)}</span>` : ""}
+            ${(g.genres || []).length ? `<b>Müzik</b><span>${g.genres.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</span>` : ""}
+            <b>Giriş</b><span>${g.entryType === "free" ? "Ücretsiz" : g.entryType === "paid" ? "Ücretli " + esc(g.priceText || "") : "—"}</span>
+            ${g.ticketURL ? `<b>Bilet</b><span><a target="_blank" rel="noopener" href="${esc(g.ticketURL)}">${esc(g.ticketURL)}</a></span>` : ""}
+            ${g.desc ? `<b>Açıklama</b><span>${esc(g.desc)}</span>` : ""}
+            <b>İzin belgesi</b><span>${g.permitBase64 ? img(g.permitBase64) : `<span class="chip warn">Yüklenmemiş</span>`} ${esc(g.permitNote || "")}</span>
+          </div></div></div>
+      <div class="btns"><button class="b ok" data-a="ok">Onayla ve yayınla</button><button class="b bad" data-a="no">Reddet</button></div>`);
+    $('[data-a="ok"]', d).onclick = (e) => guard(e.target, async () => { await approveGig(g); toast("Yayınlandı: " + g.title); });
+    $('[data-a="no"]', d).onclick = (e) => {
+      const r = prompt("Red sebebi (önerene gösterilir, boş bırakılabilir):", ""); if (r === null) return;
+      guard(e.target, async () => {
+        const data = { status: "rejected", decidedAt: serverTimestamp() }; if (r.trim()) data.rejectReason = r.trim().slice(0, 200);
+        await updateDoc(doc(db, "businesses", g.venueId, "gigRequests", g.id), data);
+        if (g.seriesId && g.seriesStopId) await updateDoc(doc(db, "series", g.seriesId, "stops", g.seriesStopId), { status: "declined", decidedAt: serverTimestamp() }).catch(() => {});
+        S.gigs = S.gigs.filter((x) => x.id !== g.id); render();
+        notify("gigStatus", { venueId: g.venueId, gigId: g.id }); toast("Reddedildi");
+      });
+    };
+  }
+}
+async function approveGig(g) {
+  const ref = doc(db, "businesses", g.venueId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error("Yer bulunamadı");
+  const events = Array.isArray(snap.data().events) ? snap.data().events.slice() : [];
+  const fill = (ev) => {
+    ev.title = g.title; ev.desc = g.desc || ""; ev.startTime = g.startTime; ev.endTime = g.endTime;
+    for (const k of ["genres", "entryType", "priceText", "category", "artistIds", "creatorPos"]) { if (g[k] != null) ev[k] = g[k]; else delete ev[k]; }
+    if (g.ticketURL) { ev.ticketURL = g.ticketURL; ev.ticketMode = "external"; } else { delete ev.ticketURL; delete ev.ticketMode; }
+  };
+  let eventId;
+  const i = g.changeOf ? events.findIndex((e) => String(e.id).toUpperCase() === String(g.changeOf).toUpperCase()) : -1;
+  if (i >= 0) { const ev = { ...events[i] }; fill(ev); eventId = ev.id; events[i] = ev; }
+  else {
+    eventId = uuid();
+    const ev = { id: eventId, isRecurring: false, lineup: g.creatorName, creatorId: g.creatorId, creatorName: g.creatorName };
+    if (g.seriesId) { ev.seriesId = g.seriesId; ev.seriesStopId = g.seriesStopId; ev.seriesTitle = g.seriesTitle; }
+    fill(ev); events.push(ev);
+  }
+  if (g.posterBase64) {
+    await setDoc(doc(db, "businesses", g.venueId, "posters", eventId), { img: g.posterBase64 });
+    const ev = events.find((e) => e.id === eventId); delete ev.posterBase64; ev.hasPoster = true;
+  }
+  await updateDoc(ref, { events });
+  const b = S.biz.find((x) => x.id === g.venueId); if (b) b.events = events;
+  await updateDoc(doc(db, "businesses", g.venueId, "gigRequests", g.id), { status: "approved", decidedAt: serverTimestamp(), eventId });
+  if (g.seriesId && g.seriesStopId && !g.changeOf) {
+    await updateDoc(doc(db, "series", g.seriesId, "stops", g.seriesStopId), { status: "confirmed", eventId, decidedAt: serverTimestamp() }).catch(() => {});
+    notify("seriesStop", { seriesId: g.seriesId, stopId: g.seriesStopId, venueId: g.venueId });
+  }
+  S.gigs = S.gigs.filter((x) => x.id !== g.id); render();
+  notify("gigStatus", { venueId: g.venueId, gigId: g.id });
+}
+
+// ================= ÖNE ÇIKARMA =================
+function viewFeatured(m) {
+  m.insertAdjacentHTML("beforeend", `<h3 style="margin-top:0">Talepler</h3>`);
+  if (!S.featureReqs.length) empty(m, "Bekleyen öne çıkarma talebi yok.");
+  for (const r of S.featureReqs) {
+    const d = card(m, `
+      <div class="row"><div class="grow"><div class="title">${esc(r.title)} <span class="chip p">${esc(KIND_TR[r.kind] || r.kind)}</span></div>
+      <div class="muted">${esc(r.requesterName)} (${uname(r.requesterId)}) · ${ago(r.createdAt)}</div>
+      <div class="kv"><b>Süre</b><span>${Number(r.days) || 1} gün</span>${r.note ? `<b>Not</b><span>${esc(r.note)}</span>` : ""}</div></div></div>
+      <div class="btns"><button class="b ok" data-a="ok">Onayla (${Number(r.days) || 1} gün)</button><button class="b bad" data-a="no">Reddet</button></div>`);
+    const decide = (approve) => async () => {
+      if (approve) await setFeatured(r.kind, r, Number(r.days) || 1);
+      await updateDoc(doc(db, "featureRequests", r.id), { status: approve ? "approved" : "rejected", decidedAt: serverTimestamp() });
+      S.featureReqs = S.featureReqs.filter((x) => x.id !== r.id); render();
+      notify("featureResult", { id: r.id }); toast(approve ? "Öne çıkarıldı" : "Reddedildi");
+    };
+    $('[data-a="ok"]', d).onclick = (e) => guard(e.target, decide(true));
+    $('[data-a="no"]', d).onclick = (e) => guard(e.target, decide(false));
+  }
+  m.insertAdjacentHTML("beforeend", `<h3>Şu an öne çıkanlar</h3><div id="activeF"><div class="loading">…</div></div>
+    <p class="muted">Elle öne çıkarmak için Mekânlar, Sanatçılar ya da Etkinlikler sayfasında ilgili satırı aç.</p>`);
+  (async () => {
+    await loadCreators();
+    const rows = [];
+    venues().concat(publics()).filter((b) => isFuture(b.featuredUntil)).forEach((b) => rows.push({ kind: "venue", title: b.name, left: daysLeft(b.featuredUntil), ids: { venueId: b.id } }));
+    S.creators.filter((c) => isFuture(c.featuredUntil)).forEach((c) => rows.push({ kind: "artist", title: c.name, left: daysLeft(c.featuredUntil), ids: { creatorId: c.id } }));
+    allEvents().filter((e) => e.featured).forEach((e) => rows.push({ kind: "event", title: e.title + " · " + e.venue.name, left: daysLeft(e.venue.featuredEvents[e.id]), ids: { venueId: e.venue.id, eventId: e.id } }));
+    const box = $("#activeF"); if (!box) return; box.innerHTML = "";
+    if (!rows.length) return (box.innerHTML = `<div class="muted">Şu an öne çıkan yok.</div>`);
+    for (const r of rows) {
+      const d = card(box, `<div class="row" style="align-items:center"><div class="grow"><b>${esc(r.title)}</b> <span class="chip p">${KIND_TR[r.kind]}</span></div><span class="muted">${r.left} gün kaldı</span><button class="b bad sm" data-a="rm">Kaldır</button></div>`, "feat");
+      $('[data-a="rm"]', d).onclick = (e) => { if (confirm("“" + r.title + "” öne çıkarmadan kaldırılsın mı?")) guard(e.target, async () => { await setFeatured(r.kind, r.ids, null); d.remove(); toast("Kaldırıldı"); }); };
+    }
+  })();
+}
+
+// ================= MESAJLAR (Noct ekibi ↔ kullanıcı) =================
+const T_GENERAL = [
+  ["Merhaba", "Merhaba! Noct ekibinden yazıyoruz. "],
+  ["İnceleniyor", "Başvurun elimize ulaştı, en kısa sürede inceleyip sana buradan döneceğiz."],
+  ["Teşekkürler", "Teşekkürler, belgelerini aldık. İnceleyip sana buradan haber vereceğiz."]
+];
+function viewInbox(m) {
+  if (!S.threads.length) return empty(m, "Henüz mesaj yok.");
+  const wrap = el(`<div class="tblwrap"><table class="tbl"><thead><tr><th>Kişi</th><th>Son mesaj</th><th>Zaman</th><th></th></tr></thead><tbody></tbody></table></div>`);
+  m.appendChild(wrap);
+  for (const t of S.threads) {
+    const tr = el(`<table><tr class="click"><td><b>@${esc(t.username || t.uid || t.id)}</b></td>
+      <td>${t.lastFrom === "user" ? "" : `<span class="chip p">Noct</span>`} ${esc(t.lastText || "")}</td><td>${ago(t.lastAt)}</td>
+      <td>${(t.unreadAdmin || 0) > 0 ? `<span class="chip bad">${t.unreadAdmin} yeni</span>` : ""}</td></tr></table>`).querySelector("tr");
+    tr.onclick = () => openThread(t.id);
+    $("tbody", wrap).appendChild(tr);
+  }
+}
+function openThread(uid) {
+  openDrawer("Mesajlar", async (body) => {
+    const u = await userOf(uid);
+    const s = await getDocs(query(collection(db, "support", uid, "messages"), orderBy("createdAt", "asc"), limit(300)));
+    const msgs = docs(s);
+    body.innerHTML = `<div class="row" style="align-items:center;margin-bottom:12px">${avatar(u)}<div class="grow"><b>@${esc((u && u.username) || uid)}</b></div><button class="b sm" data-a="u">Profil</button></div>
+      <div id="thr"></div>`;
+    $('[data-a="u"]', body).onclick = () => openUser(uid);
+    const thr = $("#thr", body);
+    for (const x of msgs) {
+      const mine = x.from === "noct";
+      thr.insertAdjacentHTML("beforeend", `<div style="display:flex;justify-content:${mine ? "flex-end" : "flex-start"};margin:6px 0">
+        <div style="max-width:80%;padding:10px 12px;border-radius:14px;background:${mine ? "var(--accSoft)" : "var(--card)"};border:1px solid var(--line)">
+          ${mine ? `<div class="muted" style="font-size:11px;font-weight:700;color:var(--acc)">Noct ekibi${x.action === "docs" ? " · belge istendi" : ""}</div>` : ""}
+          <div style="white-space:pre-wrap">${esc(x.text)}</div><div class="muted" style="font-size:11px">${fmt(x.createdAt)}</div></div></div>`);
+    }
+    if (!msgs.length) thr.innerHTML = `<div class="muted">Mesaj yok.</div>`;
+    composer(body, { title: "Yanıt yaz", templates: T_GENERAL, venue: "", button: "Gönder",
+      onSend: async (t) => { await sendNoct(uid, t); toast("Gönderildi"); openThread(uid); } });
+    // okundu
+    const th = S.threads.find((x) => x.id === uid);
+    if (th && th.unreadAdmin) { th.unreadAdmin = 0; renderNav(); updateDoc(doc(db, "support", uid), { unreadAdmin: 0 }).catch(() => {}); }
+  });
+}
+
+// ================= ŞİKÂYETLER =================
+function viewReports(m) {
+  if (!S.reports.length) return empty(m, "Açık şikâyet yok. 🎉");
+  for (const r of S.reports) {
+    const d = card(m, `
+      <div class="row"><div class="grow">
+      <div class="title">${esc(r.reason || "Şikâyet")}</div>
+      <div class="muted">${ago(r.createdAt)}</div>
+      <div class="kv">
+        <b>Şikâyet edilen</b><span>${uname(r.targetUserId)} ${S.bannedSet.has(r.targetUserId) ? `<span class="chip bad">Askıda</span>` : ""}</span>
+        <b>Şikâyet eden</b><span>${uname(r.reporterId)}</span>
+        ${r.details ? `<b>Ayrıntı</b><span>${esc(r.details)}</span>` : ""}
+        ${r.messageText ? `<b>Mesaj</b><span>“${esc(r.messageText)}”</span>` : ""}
+      </div></div></div>
+      <div class="btns"><button class="b" data-a="ok">Kapat (sorun yok)</button><button class="b bad" data-a="ban">Hesabı askıya al</button><button class="b" data-a="u">Profili aç</button></div>`);
+    const close = async () => { await updateDoc(doc(db, "reports", r.id), { status: "resolved" }); S.reports = S.reports.filter((x) => x.id !== r.id); };
+    $('[data-a="ok"]', d).onclick = (e) => guard(e.target, async () => { await close(); render(); toast("Kapatıldı"); });
+    $('[data-a="u"]', d).onclick = () => openUser(r.targetUserId);
+    $('[data-a="ban"]', d).onclick = (e) => guard(e.target, async () => { if (await banUser(r.targetUserId, r.reason || "")) { await close(); render(); } });
+  }
+}
+async function banUser(uid, defReason = "") {
+  const reason = prompt("Askıya alma sebebi (kullanıcıya gösterilir):", defReason); if (reason === null) return false;
+  const u = await userOf(uid);
+  await setDoc(doc(db, "banned", uid), { uid, username: (u && u.username) || "", reason: reason.trim().slice(0, 200), createdAt: serverTimestamp() });
+  S.banned.unshift({ id: uid, uid, username: (u && u.username) || "", reason, createdAt: Timestamp.now() }); S.bannedSet.add(uid);
+  toast("Hesap askıya alındı"); return true;
+}
+async function unbanUser(uid) {
+  await deleteDoc(doc(db, "banned", uid));
+  S.banned = S.banned.filter((x) => x.id !== uid); S.bannedSet.delete(uid); toast("Askı kaldırıldı");
+}
+
+// ================= KULLANICILAR =================
+function viewUsers(m) {
+  m.innerHTML = `
+    <div class="toolbar"><input id="uq" placeholder="Kullanıcı adı ara… (başını yazman yeter)"><div class="seg" id="usort"><button data-s="joinDate" class="on">En yeni</button><button data-s="noctScore">Puan</button><button data-s="checkInCount">Check-in</button></div></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Kullanıcı</th><th>Katıldı</th><th>Son aktif</th><th>Arkadaş</th><th>Check-in</th><th>Puan</th><th>Durum</th></tr></thead><tbody id="ub"></tbody></table></div>
+    <div class="btns" style="justify-content:center"><button class="b" id="more">Daha fazla yükle</button></div>`;
+  let sortKey = "joinDate", last = null, q = "";
+  const row = (u, p = {}) => {
+    userCache[u.id] = u;
+    const tr = el(`<table><tr class="click"><td><div class="who-cell">${avatar(u)}<div><b>@${esc(u.username || "?")}</b><div class="muted" style="font-size:12px">${esc((u.interests || []).slice(0, 3).join(" · "))}</div></div></div></td>
+      <td>${fmtDay(u.joinDate)}</td><td>${ago(p.lastSeenAt || p.lastActiveAt)}</td><td>${(u.friendCount ?? (u.friends || []).length)}</td><td>${u.checkInCount || 0}</td><td>${u.noctScore || 0}</td>
+      <td>${S.bannedSet.has(u.id) ? `<span class="chip bad">Askıda</span>` : ""}${u.isEmailVerified === false ? `<span class="chip warn">E-posta yok</span>` : ""}${p.currentVenueId ? `<span class="chip ok">Mekânda</span>` : ""}</td></tr></table>`).querySelector("tr");
+    tr.onclick = () => openUser(u.id);
+    return tr;
+  };
+  const load = async (reset) => {
+    const body = $("#ub"); if (reset) { body.innerHTML = `<tr><td colspan="7" class="loading">Yükleniyor…</td></tr>`; last = null; }
+    let qq;
+    if (q.length >= 2) qq = query(collection(db, "users"), where("usernameLower", ">=", q), where("usernameLower", "<=", q + ""), limit(30));
+    else qq = last ? query(collection(db, "users"), orderBy(sortKey, "desc"), startAfter(last), limit(40)) : query(collection(db, "users"), orderBy(sortKey, "desc"), limit(40));
+    const s = await getDocs(qq);
+    if (reset) body.innerHTML = "";
+    const us = docs(s);
+    const pres = await presenceOf(us.map((u) => u.id));
+    us.forEach((u) => body.appendChild(row(u, pres[u.id] || {})));
+    last = s.docs[s.docs.length - 1] || last;
+    $("#more").style.display = q.length >= 2 || s.docs.length < 40 ? "none" : "";
+    if (!body.children.length) body.innerHTML = `<tr><td colspan="7" class="empty">Kullanıcı bulunamadı.</td></tr>`;
+  };
+  $("#more").onclick = (e) => guard(e.target, () => load(false));
+  let h; $("#uq").oninput = () => { clearTimeout(h); h = setTimeout(() => { q = trLower($("#uq").value.trim()); guard(null, () => load(true)); }, 350); };
+  m.querySelectorAll("#usort button").forEach((b) => (b.onclick = () => { m.querySelectorAll("#usort button").forEach((x) => x.classList.toggle("on", x === b)); sortKey = b.dataset.s; guard(null, () => load(true)); }));
+  guard(null, () => load(true));
+}
+function openUser(uid) {
+  openDrawer("Kullanıcı", async (body) => {
+    delete userCache[uid];
+    const u = await userOf(uid);
+    if (!u) { body.innerHTML = `<div class="empty">Bu hesap silinmiş.</div>`; return; }
+    const [moms, owned, cr, rep] = await Promise.all([
+      getDocs(query(collection(db, "moments"), where("userId", "==", uid), limit(30))).catch(() => null),
+      Promise.resolve(S.biz.filter((b) => b.ownerId === uid || (b.teamIds || []).includes(uid) || (b.team || {})[uid])),
+      getDoc(doc(db, "creators", uid)).catch(() => null),
+      getDocs(query(collection(db, "reports"), where("targetUserId", "==", uid), limit(30))).catch(() => null)
+    ]);
+    const banned = S.bannedSet.has(uid);
+    const pr = (await presenceOf([uid]))[uid] || {};
+    body.innerHTML = `
+      <div class="card"><div class="row" style="align-items:center">${avatar(u, true)}<div class="grow">
+        <div style="font-size:20px;font-weight:800">@${esc(u.username)}</div>
+        <div class="muted">Katıldı ${fmtDay(u.joinDate)} · son görülme ${pr.lastSeenAt ? ago(pr.lastSeenAt) : "gizli / yok"}</div>
+        <div>${banned ? `<span class="chip bad">Askıda</span>` : ""}${u.isEmailVerified === false ? `<span class="chip warn">E-posta doğrulanmadı</span>` : `<span class="chip ok">Doğrulanmış</span>`}${u.profilePrivate ? `<span class="chip">Gizli profil</span>` : ""}${cr && cr.exists() ? `<span class="chip p">Sanatçı</span>` : ""}</div>
+      </div></div>
+      ${u.bio ? `<p style="margin:12px 0 0">${esc(u.bio)}</p>` : ""}
+      <div class="grid3" style="margin-top:12px">
+        ${statBox("Arkadaş", (u.friendCount ?? (u.friends || []).length))}${statBox("Check-in", u.checkInCount || 0)}${statBox("Puan", u.noctScore || 0)}
+      </div>
+      <div class="kv">
+        ${(u.interests || []).length ? `<b>İlgi alanları</b><span>${u.interests.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</span>` : ""}
+        ${(u.areas || []).length ? `<b>Semtler</b><span>${u.areas.map((x) => `<span class="chip">${esc(x.replace("|*", "").replace("|", " · "))}</span>`).join("")}</span>` : ""}
+        <b>Takip ettiği mekân</b><span>${(u.followedVenues || []).length}</span>
+        <b>Takip ettiği sanatçı</b><span>${(u.followingCreators || []).length}</span>
+        ${pr.currentVenueId ? `<b>Şu an</b><span>${esc((S.biz.find((b) => b.id === pr.currentVenueId) || {}).name || "bir mekânda")}</span>` : ""}
+        <b>Kimlik</b><span style="font-family:monospace;font-size:12px">${esc(uid)}</span>
+      </div>
+      <div class="btns"><button class="b acc" data-a="msgu">Mesaj gönder</button>${banned ? `<button class="b" data-a="unban">Askıyı kaldır</button>` : `<button class="b bad" data-a="ban">Hesabı askıya al</button>`}${cr && cr.exists() ? `<button class="b" data-a="cr">Sanatçı sayfası</button>` : ""}</div>
+      </div>
+      <h3>İşlettiği mekânlar (${owned.length})</h3>
+      <div id="uOwned">${owned.map((b) => `<div class="card" style="padding:10px 14px;cursor:pointer" data-v="${b.id}"><b>${esc(b.name)}</b> <span class="chip p">${b.ownerId === uid ? "Sahip" : esc(ROLE_TR[(b.team || {})[uid]] || "Ekip")}</span></div>`).join("") || `<div class="muted">Yok.</div>`}</div>
+      <h3>Hakkındaki şikâyetler (${rep ? rep.size : 0})</h3>
+      <div>${rep && rep.size ? docs(rep).map((r) => `<div class="card" style="padding:10px 14px"><b>${esc(r.reason)}</b> <span class="chip ${r.status === "open" ? "warn" : ""}">${r.status === "open" ? "Açık" : "Kapandı"}</span><div class="muted">${esc(r.details || r.messageText || "")} · ${ago(r.createdAt)}</div></div>`).join("") : `<div class="muted">Yok.</div>`}</div>
+      <h3>Paylaşımları (${moms ? moms.size : 0})</h3>
+      <div class="gallery" id="uMoms"></div>`;
+    $('[data-a="ban"]', body)?.addEventListener("click", (e) => guard(e.target, async () => { if (await banUser(uid)) openUser(uid); }));
+    $('[data-a="unban"]', body)?.addEventListener("click", (e) => guard(e.target, async () => { await unbanUser(uid); openUser(uid); }));
+    $('[data-a="cr"]', body)?.addEventListener("click", () => openCreator(uid));
+    $('[data-a="msgu"]', body).onclick = () => openThread(uid);
+    body.querySelectorAll("[data-v]").forEach((r) => (r.onclick = () => openVenue(r.dataset.v)));
+    const g = $("#uMoms", body);
+    if (moms) docs(moms).sort((a, b) => (toDate(b.timestamp) || 0) - (toDate(a.timestamp) || 0)).forEach((mo) => g.appendChild(momentTile(mo)));
+    if (!g.children.length) g.outerHTML = `<div class="muted">Yok.</div>`;
+  });
+}
+
+// ================= MEKÂNLAR =================
+function viewVenues(m) {
+  m.innerHTML = `<div class="toolbar"><input id="vq" placeholder="Mekân, il ya da tür ara…"><div class="seg" id="vf"><button data-f="all" class="on">Tümü</button><button data-f="owned">Sahipli</button><button data-f="none">Sahipsiz</button><button data-f="feat">Öne çıkan</button></div><span class="muted" id="vcount"></span></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Mekân</th><th>Konum</th><th>Sahip</th><th>Takipçi</th><th>Check-in</th><th>Etkinlik</th><th>Durum</th></tr></thead><tbody id="vb"></tbody></table></div>`;
+  let f = "all";
+  const draw = () => {
+    const q = trLower($("#vq").value.trim());
+    let items = venues().filter((v) => !q || trLower(v.name).includes(q) || trLower(place(v)).includes(q) || trLower(v.type).includes(q));
+    if (f === "owned") items = items.filter((v) => v.ownerId);
+    if (f === "none") items = items.filter((v) => !v.ownerId);
+    if (f === "feat") items = items.filter((v) => isFuture(v.featuredUntil));
+    $("#vcount").textContent = items.length + " mekân";
+    const body = $("#vb"); body.innerHTML = "";
+    for (const v of items.slice(0, 300)) {
+      const up = (v.events || []).filter((e) => isFuture(e.endTime || e.startTime)).length;
+      const tr = el(`<table><tr class="click"><td><div class="who-cell">${v.logoBase64 ? img(v.logoBase64, "av") : `<div class="avph">${esc(String(v.name || "?").slice(0, 1))}</div>`}<div><b>${esc(v.name)}</b><div class="muted" style="font-size:12px">${esc(v.type || "")}</div></div></div></td>
+        <td>${esc(v.province || "—")}<div class="muted" style="font-size:12px">${esc(v.district || "")}</div></td><td>${v.ownerId ? uname(v.ownerId) : `<span class="muted">yok</span>`}</td>
+        <td>${v.followerCount || 0}</td><td>${v.checkInTotal || 0}</td><td>${up}<span class="muted"> / ${(v.events || []).length}</span></td>
+        <td>${isFuture(v.featuredUntil) ? `<span class="chip p">Öne çıkan</span>` : ""}${v.heat ? `<span class="chip warn">${v.heat === 2 ? "🔥 Çok canlı" : "Canlı"}</span>` : ""}</td></tr></table>`).querySelector("tr");
+      tr.onclick = () => openVenue(v.id);
+      body.appendChild(tr);
+    }
+    fillUsers(body);
+    if (!items.length) body.innerHTML = `<tr><td colspan="7" class="empty">Mekân yok.</td></tr>`;
+  };
+  $("#vq").oninput = draw;
+  m.querySelectorAll("#vf button").forEach((b) => (b.onclick = () => { m.querySelectorAll("#vf button").forEach((x) => x.classList.toggle("on", x === b)); f = b.dataset.f; draw(); }));
+  draw();
+}
+function openVenue(id) {
+  openDrawer("Mekân", async (body) => {
+    const snap = await getDoc(doc(db, "businesses", id));
+    if (!snap.exists()) { body.innerHTML = `<div class="empty">Bu mekân silinmiş.</div>`; return; }
+    const v = { ...snap.data(), id };
+    const i = S.biz.findIndex((x) => x.id === id); if (i >= 0) S.biz[i] = v;
+    const det = v.details || {};
+    const feat = isFuture(v.featuredUntil);
+    const team = Object.entries(v.team || {});
+    const events = (v.events || []).slice().sort((a, b) => (toDate(b.startTime) || 0) - (toDate(a.startTime) || 0));
+    body.innerHTML = `
+      <div class="card ${feat ? "feat" : ""}"><div class="row" style="align-items:center">${v.logoBase64 ? img(v.logoBase64) : ""}<div class="grow">
+        <div style="font-size:20px;font-weight:800">${esc(v.name)}</div>
+        <div class="muted">${esc(v.type || "")} · ${esc(place(v))} ${mapLink(v.coordinateLat, v.coordinateLon)}</div>
+        <div>${v.isPublic ? `<span class="chip">Kamuya açık alan</span>` : ""}${feat ? `<span class="chip p">Öne çıkan · ${daysLeft(v.featuredUntil)} gün</span>` : ""}${v.osmRef ? `<span class="chip">OSM</span>` : ""}</div>
+      </div></div>
+      <div class="grid3" style="margin-top:12px">${statBox("Takipçi", v.followerCount || 0)}${statBox("Check-in", v.checkInTotal || 0)}${statBox("Görüntülenme", v.viewCount || 0)}</div>
+      <div class="kv">
+        <b>Sahip</b><span>${v.ownerId ? uname(v.ownerId) : "yok"}</span>
+        ${team.length ? `<b>Ekip</b><span>${team.map(([uid, r]) => `${uname(uid)} <span class="chip">${esc(ROLE_TR[r] || r)}</span>`).join("<br>")}</span>` : ""}
+        ${det.address ? `<b>Adres</b><span>${esc(det.address)}</span>` : ""}
+        ${det.phone ? `<b>Telefon</b><span>${esc(det.phone)}</span>` : ""}
+        ${v.instagram ? `<b>Instagram</b><span>${esc(v.instagram)}</span>` : ""}
+        ${det.website ? `<b>Web</b><span><a target="_blank" rel="noopener" href="${esc(det.website)}">${esc(det.website)}</a></span>` : ""}
+        ${(v.tags || []).length ? `<b>Etiketler</b><span>${v.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</span>` : ""}
+        ${v.description || det.about ? `<b>Hakkında</b><span>${esc(det.about || v.description)}</span>` : ""}
+        <b>Bilet tıklaması</b><span>${v.ticketClicks || 0}</span>
+        <b>Kimlik</b><span style="font-family:monospace;font-size:12px">${esc(id)}</span>
+      </div>
+      <div class="btns">${daysSelect()}<button class="b acc" data-a="feat">Öne çıkar</button>${feat ? `<button class="b" data-a="unfeat">Öne çıkarmayı kaldır</button>` : ""}<button class="b bad" data-a="del">Mekânı sil</button></div>
+      </div>
+      <h3>Etkinlikler (${events.length})</h3><div id="vEv"></div>`;
+    fillUsers(body);
+    $('[data-a="feat"]', body).onclick = (e) => guard(e.target, async () => { await setFeatured("venue", { venueId: id }, Number($("[data-days]", body).value)); toast("Öne çıkarıldı"); openVenue(id); });
+    $('[data-a="unfeat"]', body)?.addEventListener("click", (e) => guard(e.target, async () => { await setFeatured("venue", { venueId: id }, null); toast("Kaldırıldı"); openVenue(id); }));
+    $('[data-a="del"]', body).onclick = (e) => {
+      if (!confirm("“" + v.name + "” kalıcı olarak silinsin mi?\nEtkinlikleri, afişleri ve fotoğrafları da silinir. Geri alınamaz.")) return;
+      guard(e.target, async () => { await deleteVenue(v); closeDrawer(); render(); toast("Silindi: " + v.name); });
+    };
+    const box = $("#vEv", body);
+    for (const ev of events) box.appendChild(eventCard({ ...ev, venue: v, featured: isFuture((v.featuredEvents || {})[ev.id]) }, () => openVenue(id)));
+    if (!events.length) box.innerHTML = `<div class="muted">Etkinlik yok.</div>`;
+  });
+}
+async function deleteVenue(v) {
+  for (const sub of ["photos", "posters", "gigRequests", "announcements", "stats", "perkClaims"]) {
+    const s = await getDocs(collection(db, "businesses", v.id, sub)).catch(() => null);
+    if (s) await Promise.all(s.docs.map((x) => deleteDoc(x.ref).catch(() => {})));
+  }
+  await deleteDoc(doc(db, "businesses", v.id));
+  S.biz = S.biz.filter((x) => x.id !== v.id);
+}
+
+// ================= ETKİNLİKLER =================
+function eventCard(e, after) {
+  const past = !isFuture(e.endTime || e.startTime);
+  const d = el(`<div class="card ${e.featured ? "feat" : ""}" style="padding:12px 14px"><div class="row">
+      <div class="grow"><div class="title">${esc(e.title)} ${e.isCancelled ? `<span class="chip bad">İptal</span>` : ""}${e.featured ? `<span class="chip p">Öne çıkan · ${daysLeft(e.venue.featuredEvents[e.id])} gün</span>` : ""}${past ? `<span class="chip">Geçmiş</span>` : ""}</div>
+      <div class="muted">${fmt(e.startTime)} · <a href="#" data-a="v">${esc(e.venue.name)}</a>${e.category ? " · " + esc(e.category) : ""}${e.lineup ? " · " + esc(e.lineup) : ""}</div>
+      <div class="muted">${e.entryType === "free" ? "Ücretsiz" : e.entryType === "paid" ? "Ücretli " + esc(e.priceText || "") : ""}${e.ticketURL ? ` · <a target="_blank" rel="noopener" href="${esc(e.ticketURL)}">Bilet</a>` : ""}</div></div>
+    </div>
+    <div class="btns">${past ? "" : daysSelect(3) + `<button class="b acc sm" data-a="f">Öne çıkar</button>`}${e.featured ? `<button class="b sm" data-a="uf">Kaldır</button>` : ""}<button class="b bad sm" data-a="del">Etkinliği sil</button></div></div>`);
+  $('[data-a="v"]', d).onclick = (x) => { x.preventDefault(); openVenue(e.venue.id); };
+  $('[data-a="f"]', d)?.addEventListener("click", (x) => guard(x.target, async () => { await setFeatured("event", { venueId: e.venue.id, eventId: e.id }, Number($("[data-days]", d).value)); toast("Öne çıkarıldı"); after(); }));
+  $('[data-a="uf"]', d)?.addEventListener("click", (x) => guard(x.target, async () => { await setFeatured("event", { venueId: e.venue.id, eventId: e.id }, null); toast("Kaldırıldı"); after(); }));
+  $('[data-a="del"]', d).onclick = (x) => {
+    if (!confirm("“" + e.title + "” etkinliği silinsin mi? Geri alınamaz.")) return;
+    guard(x.target, async () => {
+      const ref = doc(db, "businesses", e.venue.id);
+      const s = await getDoc(ref);
+      const events = (s.data().events || []).filter((y) => y.id !== e.id);
+      const data = { events };
+      if ((s.data().featuredEvents || {})[e.id]) data["featuredEvents." + e.id] = deleteField();
+      await updateDoc(ref, data);
+      await deleteDoc(doc(db, "businesses", e.venue.id, "posters", e.id)).catch(() => {});
+      const b = S.biz.find((y) => y.id === e.venue.id); if (b) b.events = events;
+      toast("Etkinlik silindi"); after();
+    });
+  };
+  return d;
+}
+function viewEvents(m) {
+  m.innerHTML = `<div class="toolbar"><input id="eq" placeholder="Etkinlik, mekân ya da şehir ara…"><div class="seg" id="ef"><button data-f="up" class="on">Yaklaşan</button><button data-f="feat">Öne çıkan</button><button data-f="past">Geçmiş</button></div><span class="muted" id="ecount"></span></div><div id="elist"></div>`;
+  let f = "up";
+  const draw = () => {
+    const q = trLower($("#eq").value.trim());
+    let items = allEvents().filter((e) => !q || trLower(e.title).includes(q) || trLower(e.venue.name).includes(q) || trLower(place(e.venue)).includes(q) || trLower(e.lineup).includes(q));
+    const up = (e) => isFuture(e.endTime || e.startTime);
+    if (f === "up") items = items.filter(up).sort((a, b) => toDate(a.startTime) - toDate(b.startTime));
+    if (f === "feat") items = items.filter((e) => e.featured);
+    if (f === "past") items = items.filter((e) => !up(e)).sort((a, b) => toDate(b.startTime) - toDate(a.startTime));
+    $("#ecount").textContent = items.length + " etkinlik";
+    const box = $("#elist"); box.innerHTML = "";
+    items.slice(0, 200).forEach((e) => box.appendChild(eventCard(e, draw)));
+    if (!items.length) box.innerHTML = `<div class="empty">Etkinlik yok.</div>`;
+  };
+  $("#eq").oninput = draw;
+  m.querySelectorAll("#ef button").forEach((b) => (b.onclick = () => { m.querySelectorAll("#ef button").forEach((x) => x.classList.toggle("on", x === b)); f = b.dataset.f; draw(); }));
+  draw();
+}
+
+// ================= SANATÇILAR =================
+function viewCreators(m) {
+  m.innerHTML = `<div class="toolbar"><input id="cq" placeholder="Sanatçı ya da şehir ara…"><div class="seg" id="cf"><button data-f="all" class="on">Tümü</button><button data-f="feat">Öne çıkan</button><button data-f="unv">Onaysız</button></div><span class="muted" id="ccount"></span></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Sanatçı</th><th>Tür</th><th>Şehir</th><th>Takipçi</th><th>Durum</th></tr></thead><tbody id="cb"><tr><td colspan="5" class="loading">Yükleniyor…</td></tr></tbody></table></div>`;
+  let f = "all";
+  const draw = () => {
+    const q = trLower($("#cq").value.trim());
+    let items = S.creators.filter((c) => !q || trLower(c.name).includes(q) || trLower(c.city).includes(q));
+    if (f === "feat") items = items.filter((c) => isFuture(c.featuredUntil));
+    if (f === "unv") items = items.filter((c) => !c.verified);
+    $("#ccount").textContent = items.length + " sanatçı";
+    const body = $("#cb"); body.innerHTML = "";
+    for (const c of items) {
+      const tr = el(`<table><tr class="click"><td><div class="who-cell">${c.img ? img(c.img, "av") : `<div class="avph">${esc(String(c.name || "?").slice(0, 1))}</div>`}<b>${esc(c.name)}</b></div></td>
+        <td>${esc(c.kind || "")}</td><td>${esc(c.city || "—")}</td><td>${c.followerCount || 0}</td>
+        <td>${c.verified ? `<span class="chip ok">Onaylı</span>` : ""}${isFuture(c.featuredUntil) ? `<span class="chip p">Öne çıkan</span>` : ""}${c.heat ? `<span class="chip warn">Canlı</span>` : ""}</td></tr></table>`).querySelector("tr");
+      tr.onclick = () => openCreator(c.id);
+      body.appendChild(tr);
+    }
+    if (!items.length) body.innerHTML = `<tr><td colspan="5" class="empty">Sanatçı yok.</td></tr>`;
+  };
+  $("#cq").oninput = draw;
+  m.querySelectorAll("#cf button").forEach((b) => (b.onclick = () => { m.querySelectorAll("#cf button").forEach((x) => x.classList.toggle("on", x === b)); f = b.dataset.f; draw(); }));
+  guard(null, async () => { await loadCreators(); draw(); });
+}
+function openCreator(id) {
+  openDrawer("Sanatçı", async (body) => {
+    const s = await getDoc(doc(db, "creators", id));
+    if (!s.exists()) { body.innerHTML = `<div class="empty">Sanatçı sayfası yok.</div>`; return; }
+    const c = { ...s.data(), id };
+    if (S.creators) { const i = S.creators.findIndex((x) => x.id === id); if (i >= 0) S.creators[i] = c; }
+    const feat = isFuture(c.featuredUntil);
+    const gigs = allEvents().filter((e) => e.creatorId === id || (e.artistIds || []).includes(id));
+    body.innerHTML = `
+      <div class="card ${feat ? "feat" : ""}"><div class="row" style="align-items:center">${c.img ? img(c.img) : ""}<div class="grow">
+        <div style="font-size:20px;font-weight:800">${esc(c.name)}</div>
+        <div class="muted">${esc(c.kind || "")}${c.city ? " · " + esc(c.city) : ""} · hesap ${uname(c.ownerId)}</div>
+        <div>${c.verified ? `<span class="chip ok">Onaylı</span>` : `<span class="chip">Onaysız</span>`}${feat ? `<span class="chip p">Öne çıkan · ${daysLeft(c.featuredUntil)} gün</span>` : ""}</div>
+      </div></div>
+      <div class="grid3" style="margin-top:12px">${statBox("Takipçi", c.followerCount || 0)}${statBox("Etkinlik", gigs.length)}${statBox("Canlılık", c.heat || 0)}</div>
+      <div class="kv">
+        ${(c.genres || []).length ? `<b>Türler</b><span>${c.genres.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}</span>` : ""}
+        ${c.bio ? `<b>Hakkında</b><span>${esc(c.bio)}</span>` : ""}
+        ${c.instagram ? `<b>Instagram</b><span>${esc(c.instagram)}</span>` : ""}
+        ${["spotify", "soundcloud", "youtube"].filter((k) => c[k]).map((k) => `<b>${k}</b><span><a target="_blank" rel="noopener" href="${esc(c[k])}">${esc(c[k])}</a></span>`).join("")}
+      </div>
+      <div class="btns">${daysSelect()}<button class="b acc" data-a="feat">Öne çıkar</button>${feat ? `<button class="b" data-a="unfeat">Öne çıkarmayı kaldır</button>` : ""}
+        <button class="b" data-a="ver">${c.verified ? "Onay rozetini kaldır" : "Onay rozeti ver"}</button><button class="b" data-a="cc">Ülke: ${esc(c.countryCode || "TR (varsayılan)")}</button><button class="b" data-a="u">Kullanıcı hesabı</button><button class="b bad" data-a="del">Sanatçı sayfasını sil</button></div>
+      </div>
+      <h3>Etkinlikleri (${gigs.length})</h3><div id="cEv"></div>`;
+    fillUsers(body);
+    $('[data-a="feat"]', body).onclick = (e) => guard(e.target, async () => { await setFeatured("artist", { creatorId: id }, Number($("[data-days]", body).value)); toast("Öne çıkarıldı"); openCreator(id); });
+    $('[data-a="unfeat"]', body)?.addEventListener("click", (e) => guard(e.target, async () => { await setFeatured("artist", { creatorId: id }, null); toast("Kaldırıldı"); openCreator(id); }));
+    $('[data-a="ver"]', body).onclick = (e) => guard(e.target, async () => { await updateDoc(doc(db, "creators", id), { verified: !c.verified }); toast("Güncellendi"); openCreator(id); });
+    $('[data-a="u"]', body).onclick = () => openUser(c.ownerId);
+    $('[data-a="cc"]', body).onclick = (e) => {
+      const v = prompt("Sanatçının ülke kodu (iki harf, ör. TR, DE, GB). Marka ülke kuralları buna göre uygulanır:", c.countryCode || "TR"); if (v === null) return;
+      const code = v.trim().toUpperCase(); if (!/^[A-Z]{2}$/.test(code)) return toast("İki harfli kod yaz");
+      guard(e.target, async () => { await updateDoc(doc(db, "creators", id), { countryCode: code }); toast("Kaydedildi"); openCreator(id); });
+    };
+    $('[data-a="del"]', body).onclick = (e) => {
+      if (!confirm("“" + c.name + "” sanatçı sayfası silinsin mi? Kullanıcı hesabı silinmez.")) return;
+      guard(e.target, async () => {
+        const a = await getDocs(collection(db, "creators", id, "announcements")).catch(() => null);
+        if (a) await Promise.all(a.docs.map((x) => deleteDoc(x.ref).catch(() => {})));
+        await deleteDoc(doc(db, "creators", id));
+        if (S.creators) S.creators = S.creators.filter((x) => x.id !== id);
+        closeDrawer(); render(); toast("Silindi");
+      });
+    };
+    const box = $("#cEv", body);
+    gigs.sort((a, b) => toDate(b.startTime) - toDate(a.startTime)).forEach((e) => box.appendChild(eventCard(e, () => openCreator(id))));
+    if (!gigs.length) box.innerHTML = `<div class="muted">Etkinlik yok.</div>`;
+  });
+}
+
+// ================= PAYLAŞIMLAR =================
+function momentTile(mo) {
+  const t = el(`<div class="tile">${mo.thumbBase64 || mo.imgBase64 ? `<img src="${esc(src(mo.thumbBase64 || mo.imgBase64))}" data-zoom alt="">` : `<div style="aspect-ratio:1;background:var(--soft)"></div>`}
+    <div class="tb"><div style="font-weight:600;font-size:13px">${uname(mo.userId)}</div>
+    <div class="muted" style="font-size:12px">${esc(mo.venueName || "")} · ${ago(mo.timestamp)}</div>
+    ${mo.caption ? `<div style="font-size:12.5px;margin-top:3px">${esc(mo.caption)}</div>` : ""}
+    <div class="btns" style="margin-top:6px"><span class="chip">${mo.kind === "venue" ? "Mekân paylaşımı" : "Canlı"}</span><button class="b bad sm" data-a="del">Sil</button></div></div></div>`);
+  fillUsers(t);
+  $('[data-a="del"]', t).onclick = (e) => {
+    if (!confirm("Bu paylaşım silinsin mi?")) return;
+    guard(e.target, async () => {
+      await deleteDoc(doc(db, "moments", mo.id, "full", "img")).catch(() => {});
+      await deleteDoc(doc(db, "moments", mo.id));
+      t.remove(); toast("Paylaşım silindi");
+    });
+  };
+  return t;
+}
+function viewMoments(m) {
+  m.innerHTML = `<p class="muted" style="margin-top:0">Son paylaşılan fotoğraflar. Uygunsuz olanları buradan silebilirsin.</p><div class="gallery" id="mg"></div><div class="btns" style="justify-content:center"><button class="b" id="mmore">Daha fazla yükle</button></div>`;
+  let last = null;
+  const load = async () => {
+    const s = await getDocs(last ? query(collection(db, "moments"), orderBy("timestamp", "desc"), startAfter(last), limit(40)) : query(collection(db, "moments"), orderBy("timestamp", "desc"), limit(40)));
+    const g = $("#mg"); if (!g) return;
+    docs(s).forEach((mo) => g.appendChild(momentTile(mo)));
+    last = s.docs[s.docs.length - 1] || last;
+    $("#mmore").style.display = s.docs.length < 40 ? "none" : "";
+    if (!g.children.length) g.outerHTML = `<div class="empty">Paylaşım yok.</div>`;
+  };
+  $("#mmore").onclick = (e) => guard(e.target, load);
+  guard(null, load);
+}
+
+// ================= KAMUYA AÇIK ALANLAR =================
+function viewPlaces(m) {
+  m.innerHTML = `
+    <p class="muted" style="margin-top:0">Haritadaki OpenStreetMap yerleri otomatik gelir. Burada Noct'a kayıtlı olanları düzenler, siler ya da elle yeni yer eklersin.</p>
+    <div class="card"><h2>Yeni yer ekle</h2>
+      <div class="grid2">
+        <div><label>Ad</label><input id="nName"></div>
+        <div><label>Tür</label><select id="nType"><option value="">Türsüz</option>${PUBLIC_TYPES.map((t) => `<option>${t}</option>`).join("")}</select></div>
+        <div><label>Konum (enlem, boylam — Google/Apple Haritalar'dan kopyala)</label><input id="nLoc" placeholder="41.0369, 28.9850"></div>
+        <div><label>Adres (boş bırakırsan otomatik bulunur)</label><input id="nAddr"></div>
+      </div>
+      <div class="btns"><button class="b acc" id="nAdd">Ekle</button></div>
+    </div>
+    <div class="toolbar"><input id="pq" placeholder="Yer ya da il ara…"><span class="muted" id="pcount"></span></div><div id="plist"></div>`;
+  $("#nAdd").onclick = (e) => guard(e.target, addPlace);
+  const draw = () => {
+    const q = trLower($("#pq").value.trim());
+    const items = publics().filter((p) => !q || trLower(p.name).includes(q) || trLower(place(p)).includes(q));
+    $("#pcount").textContent = items.length + " yer";
+    const list = $("#plist"); list.innerHTML = "";
+    items.slice(0, 200).forEach((p) => placeCard(list, p));
+    if (!items.length) list.innerHTML = `<div class="empty">Yer yok.</div>`;
+  };
+  $("#pq").oninput = draw; draw();
+}
+function placeCard(list, p) {
+  const managed = !!p.ownerId || Object.keys(p.team || {}).length > 0;
+  const d = card(list, `
+    <div class="row" style="align-items:center"><div class="grow">
+      <div class="title">${esc(p.name)} <span class="chip">${esc(p.type || "Türsüz")}</span>${managed ? `<span class="chip p">Sahiplenilmiş</span>` : ""}${p.osmRef ? `<span class="chip">OSM</span>` : ""}${(p.events || []).length ? `<span class="chip ok">${p.events.length} etkinlik</span>` : ""}</div>
+      <div class="muted">${esc(place(p))} · ${esc((p.details || {}).address || "")} ${mapLink(p.coordinateLat, p.coordinateLon)}</div>
+    </div><button class="b sm" data-a="open">Ayrıntı</button><button class="b sm" data-a="ed">Düzenle</button></div>
+    <div data-f style="display:none">
+      <div class="grid2">
+        <div><label>Ad</label><input data-k="name" value="${esc(p.name)}"></div>
+        <div><label>Tür</label><select data-k="type"><option value="">Türsüz</option>${PUBLIC_TYPES.map((t) => `<option ${t === p.type ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div><label>Adres</label><input data-k="addr" value="${esc((p.details || {}).address || "")}"></div>
+        <div><label>Konum</label><input data-k="loc" value="${p.coordinateLat}, ${p.coordinateLon}"></div>
+      </div>
+      <div class="btns"><button class="b ok" data-a="sv">Kaydet</button><button class="b bad" data-a="del">Sil</button></div>
+    </div>`);
+  const f = $("[data-f]", d);
+  $('[data-a="open"]', d).onclick = () => openVenue(p.id);
+  $('[data-a="ed"]', d).onclick = () => (f.style.display = f.style.display === "none" ? "block" : "none");
+  $('[data-a="sv"]', d).onclick = (e) => guard(e.target, async () => {
+    const name = $('[data-k="name"]', f).value.trim(); if (name.length < 2) throw new Error("Ad gerekli");
+    const type = $('[data-k="type"]', f).value;
+    const data = { name: name.slice(0, 80), type, tags: type ? [type] : [], "details.address": $('[data-k="addr"]', f).value.trim().slice(0, 200) };
+    const [la, lo] = $('[data-k="loc"]', f).value.split(",").map((x) => parseFloat(x));
+    if (isFinite(la) && isFinite(lo) && (Math.abs(la - p.coordinateLat) > 1e-6 || Math.abs(lo - p.coordinateLon) > 1e-6)) {
+      data.coordinateLat = la; data.coordinateLon = lo;
+      const a = await areaOf(la, lo); if (a) Object.assign(data, a);
+    }
+    await updateDoc(doc(db, "businesses", p.id), data);
+    Object.assign(p, { name: data.name, type, tags: data.tags, details: { ...(p.details || {}), address: data["details.address"] } });
+    if (data.coordinateLat) Object.assign(p, { coordinateLat: la, coordinateLon: lo, country: data.country ?? p.country, province: data.province ?? p.province, district: data.district ?? p.district });
+    toast("Kaydedildi"); render();
+  });
+  $('[data-a="del"]', d).onclick = (e) => {
+    if (managed) return toast("Bu yerin sahibi/ekibi var; Mekânlar'dan ya da ayrıntı sayfasından sil.", 4000);
+    if (!confirm("“" + p.name + "” silinsin mi? Etkinlikleri de silinir.")) return;
+    guard(e.target, async () => { await deleteVenue(p); toast("Silindi"); render(); });
+  };
+}
+async function addPlace() {
+  const name = $("#nName").value.trim(), type = $("#nType").value;
+  const [lat, lon] = $("#nLoc").value.split(",").map((x) => parseFloat(x));
+  if (name.length < 2) throw new Error("Ad gerekli");
+  if (!isFinite(lat) || !isFinite(lon)) throw new Error("Konumu “enlem, boylam” biçiminde yaz");
+  const near = publics().find((p) => Math.hypot((p.coordinateLat - lat) * 111000, (p.coordinateLon - lon) * 111000 * Math.cos(lat * Math.PI / 180)) < 250);
+  if (near && !confirm("250 m yakınında “" + near.name + "” zaten var. Yine de eklensin mi?")) return;
+  let address = $("#nAddr").value.trim();
+  if (!address) { try { const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=tr&lat=${lat}&lon=${lon}`); address = ((await r.json()).display_name || "").split(",").slice(0, 4).join(",").trim(); } catch {} }
+  const id = uuid();
+  const d = newBusiness({ id, uniqueMapId: `pub_${lat.toFixed(5)}_${lon.toFixed(5)}`, name: name.slice(0, 80), type, lat, lon, address: address.slice(0, 200), tags: type ? [type] : [] });
+  d.isPublic = true;
+  const a = await areaOf(lat, lon); if (a) Object.assign(d, a);
+  await setDoc(doc(db, "businesses", id), d);
+  S.biz.push(d); S.biz.sort((x, y) => String(x.name).localeCompare(String(y.name), "tr"));
+  toast("Eklendi: " + name); render();
+}
+
+// ================= ASKIDAKİLER =================
+function viewBanned(m) {
+  if (!S.banned.length) return empty(m, "Askıda hesap yok.");
+  const wrap = el(`<div class="tblwrap"><table class="tbl"><thead><tr><th>Hesap</th><th>Sebep</th><th>Tarih</th><th></th></tr></thead><tbody></tbody></table></div>`);
+  m.appendChild(wrap);
+  const body = $("tbody", wrap);
+  for (const b of S.banned) {
+    const tr = el(`<table><tr><td><b>@${esc(b.username || b.id)}</b></td><td>${esc(b.reason || "—")}</td><td>${fmtDay(b.createdAt)}</td><td style="text-align:right"><button class="b sm" data-a="u">Profil</button> <button class="b sm" data-a="un">Askıyı kaldır</button></td></tr></table>`).querySelector("tr");
+    $('[data-a="u"]', tr).onclick = () => openUser(b.id);
+    $('[data-a="un"]', tr).onclick = (e) => { if (confirm("@" + (b.username || b.id) + " hesabının askısı kaldırılsın mı?")) guard(e.target, async () => { await unbanUser(b.id); render(); }); };
+    body.appendChild(tr);
+  }
+}
+
+// ================= ARAÇLAR =================
+function viewTools(m) {
+  m.innerHTML = `
+    <div class="card"><h2>Sunucu temizliği + canlılık hesabı</h2>
+      <p class="muted">Normalde her saat ve her gece kendiliğinden çalışır. Hemen çalıştırmak için bas.</p>
+      <div class="btns"><button class="b acc" id="cl">Şimdi çalıştır</button></div><pre id="clr" style="display:none"></pre></div>
+    <div class="card"><h2>Veri boyutu</h2><p class="muted">Panel ücretsiz Firebase kotasını korumak için kullanıcıları ve paylaşımları sayfa sayfa yükler. Sayılar Genel bakış'ta.</p>
+      <div class="kv"><b>Yüklü mekân kaydı</b><span>${S.biz.length}</span><b>Yüklü sanatçı</b><span>${S.creators ? S.creators.length : "—"}</span></div></div>`;
+  $("#cl").onclick = (e) => guard(e.target, async () => {
+    const t = await auth.currentUser.getIdToken();
+    const r = await fetch(PUSH, { method: "POST", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ type: "cleanup" }) });
+    const out = $("#clr"); out.style.display = "block"; out.textContent = JSON.stringify(await r.json(), null, 2);
+  });
+}
+
+// ================= MARKALAR =================
+const SECTORS = { "": "Diğer / genel",
+  energy: "Enerji içeceği", soft: "Meşrubat ve su", coffee: "Kahve ve çay", food: "Gıda ve atıştırmalık", restaurant: "Kafe / restoran zinciri", delivery: "Yemek siparişi",
+  telecom: "Telekom", bank: "Banka ve fintech", payment: "Kart ve ödeme", insurance: "Sigorta",
+  music: "Müzik ve yayın platformu", ticketing: "Bilet / etkinlik platformu", media: "Medya, radyo, TV", gaming: "Oyun ve e-spor",
+  fashion: "Giyim ve moda", sports: "Spor giyim ve ayakkabı", beauty: "Kozmetik ve bakım", fragrance: "Parfüm",
+  tech: "Teknoloji ve elektronik", auto: "Otomotiv", mobility: "Ulaşım ve mobilite", travel: "Havayolu ve seyahat", hotel: "Otel ve konaklama",
+  retail: "Perakende ve e-ticaret", fitness: "Spor salonu ve sağlık", education: "Eğitim", fuel: "Enerji ve akaryakıt",
+  public: "Belediye / kamu", ngo: "Sivil toplum / vakıf",
+  alcohol: "Alkollü içki (kısıtlı)", tobacco: "Tütün (kısıtlı)", betting: "Bahis (kısıtlı)" };
+const BKIND_TR = { eventSponsor: "Resmî sponsor (etkinlik)", eventSupport: "Etkinlik desteği", venuePartner: "Resmî partner (mekân)", artistPartner: "Sponsor (sanatçı)", artistAmbassador: "Marka elçisi (sanatçı)", seriesSponsor: "Resmî sponsor (seri)", seriesSupport: "Seri desteği" };
+const KIND_TYPE = { eventSponsor: "event", eventSupport: "event", venuePartner: "venue", artistPartner: "artist", artistAmbassador: "artist", seriesSponsor: "series", seriesSupport: "series" };
+const LINK_ST = { pending: ["Onay bekliyor", "warn"], active: ["Aktif", "ok"], rejected: ["Reddedildi", "bad"], ended: ["Bitirildi", ""], expired: ["Süresi doldu", ""], hidden: ["Admin gizledi", "bad"] };
+const BROLE_TR = { owner: "Sahibi / kurucusu", marketing: "Pazarlama / marka müdürü", partnerships: "Sponsorluk ve işbirlikleri", agency: "Markanın ajansı", employee: "Çalışan", other: "Diğer" };
+const seal = (b, size = 64) => b.logoShape === "wide"
+  ? `<span class="seal wide" style="width:${Math.round(size * 0.9 * 1.8)}px;height:${Math.round(size * 0.9)}px"><span class="seal-disc" style="background:${b.logoBg === "dark" ? "#161616" : "#fff"}">${b.logo ? `<img src="data:image/png;base64,${esc(b.logo)}" alt="">` : "logo yok"}</span></span>`
+  : `<span class="seal" style="width:${size}px;height:${size}px"><span class="seal-disc" style="background:${b.logoBg === "dark" ? "#161616" : "#fff"}">${b.logo ? `<img src="data:image/png;base64,${esc(b.logo)}" alt="">` : "logo yok"}</span></span>`;
+async function loadBrands(force) {
+  if (!S.brands || force) S.brands = docs(await getDocs(collection(db, "brands"))).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
+  return S.brands;
+}
+async function loadLinks(force) {
+  if (!S.links || force) S.links = docs(await getDocs(query(collection(db, "brandLinks"), limit(1000)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+  return S.links;
+}
+async function uidsOfUsernames(text) {
+  const names = String(text || "").split(/[,\s]+/).map((x) => x.replace("@", "").trim().toLowerCase()).filter(Boolean);
+  const out = [];
+  for (const n of names) {
+    const s = await getDocs(query(collection(db, "users"), where("usernameLower", "==", n), limit(1)));
+    if (s.empty) throw new Error("Kullanıcı bulunamadı: @" + n);
+    out.push(s.docs[0].id);
+  }
+  return out;
+}
+// Logo: PNG, SVG, PDF, JPG, WEBP, GIF, AVIF, HEIC (Safari), BMP, ICO… → oranı korunmuş, kenar boşlukları kırpılmış şeffaf PNG
+let _pdfjs = null;
+async function pdfjs() {
+  if (_pdfjs) return _pdfjs;
+  await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("PDF okuyucu yüklenemedi")); document.head.appendChild(sc); });
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  return (_pdfjs = window.pdfjsLib);
+}
+function loadImg(url) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("Bu tarayıcı bu dosyayı açamadı. PNG, SVG ya da PDF dene.")); im.src = url; });
+}
+async function fileToCanvas(file) {
+  const name = (file.name || "").toLowerCase(), type = file.type || "";
+  if (type === "application/pdf" || name.endsWith(".pdf")) {
+    const lib = await pdfjs();
+    const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const page = await pdf.getPage(1);
+    const v0 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 1400 / Math.max(v0.width, v0.height) });
+    const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp, background: "rgba(0,0,0,0)" }).promise;
+    return c;
+  }
+  let url;
+  if (type === "image/svg+xml" || name.endsWith(".svg")) {
+    // Boyutu yazılmamış SVG'ler küçük çizilmesin: viewBox'tan büyük bir boyut ver
+    const doc = new DOMParser().parseFromString(await file.text(), "image/svg+xml");
+    const svg = doc.documentElement;
+    if (!svg || svg.nodeName.toLowerCase() !== "svg") throw new Error("SVG okunamadı");
+    const vb = (svg.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
+    let w = parseFloat(svg.getAttribute("width")) || vb[2] || 1000, h = parseFloat(svg.getAttribute("height")) || vb[3] || 1000;
+    const k = 1400 / Math.max(w, h); w *= k; h *= k;
+    if (!svg.getAttribute("viewBox") && vb.length < 4) svg.setAttribute("viewBox", `0 0 ${w / k} ${h / k}`);
+    svg.setAttribute("width", w); svg.setAttribute("height", h);
+    url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
+  } else {
+    url = URL.createObjectURL(file);
+  }
+  try {
+    const im = await loadImg(url);
+    const k = Math.min(1, 1400 / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round((im.naturalWidth || im.width) * k)); c.height = Math.max(1, Math.round((im.naturalHeight || im.height) * k));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+// Logonun etrafındaki boşluğu kırp (şeffaf ya da düz beyaz zemin): damgada logo halkaya kadar büyüyebilsin
+function trimCanvas(c) {
+  const ctx = c.getContext("2d"), { width: W, height: H } = c, d = ctx.getImageData(0, 0, W, H).data;
+  const at = (x, y) => (y * W + x) * 4;
+  const corner = [d[0], d[1], d[2], d[3]];
+  const opaqueBg = corner[3] > 250 && corner[0] > 240 && corner[1] > 240 && corner[2] > 240;   // beyaz zeminli logo
+  const empty = (i) => d[i + 3] < 12 || (opaqueBg && d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245);
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!empty(at(x, y))) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) throw new Error("Logo boş görünüyor");
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+  const out = document.createElement("canvas"); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext("2d").drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+async function readLogo(file) {
+  const c = trimCanvas(await fileToCanvas(file));
+  for (const side of [640, 512, 400, 320, 256]) {
+    const k = Math.min(1, side / Math.max(c.width, c.height));
+    const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k));
+    const ctx = o.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.drawImage(c, 0, 0, o.width, o.height);
+    const b64 = o.toDataURL("image/png").split(",")[1];
+    if (b64.length <= 160000) return b64;
+  }
+  throw new Error("Logo çok karmaşık; daha sade bir dosya dene.");
+}
+
+async function loadBrandApps() {
+  S.brandApps = docs(await getDocs(query(collection(db, "brandApplications"), where("status", "==", "pending"), limit(200))).catch(() => ({ docs: [] })));
+  return S.brandApps;
+}
+// Kapak görseli: JPEG, en fazla ~280 KB
+async function readCover(file) {
+  const c = await fileToCanvas(file);
+  for (const [side, q] of [[1400, 0.82], [1200, 0.78], [1000, 0.72], [800, 0.7]]) {
+    const k = Math.min(1, side / Math.max(c.width, c.height));
+    const o = document.createElement("canvas"); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k);
+    const ctx = o.getContext("2d"); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, o.width, o.height); ctx.drawImage(c, 0, 0, o.width, o.height);
+    const b64 = o.toDataURL("image/jpeg", q).split(",")[1];
+    if (b64.length <= 380000) return b64;
+  }
+  throw new Error("Kapak çok büyük; daha küçük bir görsel dene.");
+}
+function viewBrands(m) {
+  m.innerHTML = `<div class="toolbar"><button class="b acc" id="nb">+ Yeni marka</button><button class="b" id="rules">Ülke kuralları</button><span class="muted" id="bc"></span></div>
+    <div id="bapps"></div><div id="bl"><div class="loading">Yükleniyor…</div></div>
+    <p class="muted">Marka profilini yalnızca admin açar. Logo kullanım iznini ve yetki belgesini kontrol etmeden “Doğrulanmış” yapma. Doğrulama, markanın bir mekân ya da sanatçıyla ilişkisi olduğunu göstermez; her bağlantı ayrıca iki tarafça onaylanır.</p>`;
+  $("#nb").onclick = () => openBrand(null);
+  $("#rules").onclick = () => openRules();
+  guard(null, async () => {
+    const apps = await loadBrandApps();
+    const ab = $("#bapps");
+    if (apps.length) {
+      ab.innerHTML = `<h3>Marka başvuruları (${apps.length})</h3>`;
+      for (const p of apps) {
+        const d = card(ab, `<div class="row" style="align-items:center">${p.logo ? seal(p, 56) : ""}<div class="grow"><div class="title">${esc(p.name)} <span class="chip warn">Başvuru</span> ${p.role ? `<span class="chip">${esc(BROLE_TR[p.role] || p.role)}</span>` : ""}</div>
+          ${p.tagline ? `<div>${esc(p.tagline)}</div>` : ""}${p.contact ? `<div class="muted">İletişim: ${esc(p.contact)}</div>` : ""}</div></div>
+          <div class="muted">${p.own ? "<b>Kendi markası</b> · " : ""}@${esc(p.username || "")} · ${esc(SECTORS[p.sector || ""] || p.sector || "")} · <a href="${esc(/^https?:/.test(p.website || "") ? p.website : "https://" + (p.website || ""))}" target="_blank" rel="noopener">${esc(p.website || "")}</a> · IG: ${esc(p.instagram || "")}</div>
+          ${p.note ? `<div style="margin-top:6px">${esc(p.note)}</div>` : ""}
+          <div class="btns"><button class="b acc" data-a="c">Marka oluştur</button><button class="b bad" data-a="r">Reddet</button></div>`);
+        $('[data-a="c"]', d).onclick = () => openBrand(null, p);
+        $('[data-a="r"]', d).onclick = (e) => {
+          const why = prompt("Ret nedeni (başvurana gösterilir):", "Markayla bağını doğrulayamadık."); if (why === null) return;
+          guard(e.target, async () => { await updateDoc(doc(db, "brandApplications", p.id), { status: "rejected", rejectReason: why.slice(0, 300), decidedAt: serverTimestamp(), decidedBy: auth.currentUser.uid }); toast("Reddedildi"); render(); });
+        };
+      }
+    } else ab.innerHTML = "";
+    const list = await loadBrands(true); const links = await loadLinks(true);
+    $("#bc").textContent = list.length + " marka";
+    const reqs = list.filter((b) => b.changeRequest && (b.changeRequest.logo || b.changeRequest.sector !== undefined));
+    if (reqs.length) {
+      const h = el(`<div><h3>Logo / sektör değişiklikleri (${reqs.length})</h3></div>`); ab.appendChild(h);
+      for (const b of reqs) {
+        const cr = b.changeRequest;
+        const d = card(h, `<div class="row" style="align-items:center">${seal(b, 56)} → ${cr.logo ? seal({ ...b, logo: cr.logo }, 56) : ""}<div class="grow">
+          <div class="title">${esc(b.name)}</div><div class="muted">${cr.sector !== undefined ? "Sektör: " + esc(SECTORS[b.sector || ""] || b.sector) + " → <b>" + esc(SECTORS[cr.sector || ""] || cr.sector) + "</b> · " : ""}${uname(cr.by)} · ${fmt(cr.at)}</div></div></div>
+          <p class="muted">Yeni logonun bu markaya ait olduğunu ve kullanım izni olduğunu kontrol et. Kısıtlı sektörden çıkmak için yapılan değişikliklere dikkat et.</p>
+          <div class="btns"><button class="b acc" data-a="ok">Onayla</button><button class="b bad" data-a="no">Reddet</button></div>`);
+        fillUsers(d);
+        $('[data-a="ok"]', d).onclick = (e) => guard(e.target, async () => {
+          const u = { changeRequest: deleteField(), updatedAt: serverTimestamp() };
+          if (cr.logo) u.logo = cr.logo; if (cr.sector !== undefined) u.sector = cr.sector;
+          await updateDoc(doc(db, "brands", b.id), u); toast("Onaylandı"); render();
+        });
+        $('[data-a="no"]', d).onclick = (e) => guard(e.target, async () => { await updateDoc(doc(db, "brands", b.id), { changeRequest: deleteField() }); toast("Reddedildi"); render(); });
+      }
+    }
+    const box = $("#bl"); box.innerHTML = "";
+    if (!list.length) return empty(box, "Henüz marka yok.");
+    for (const b of list) {
+      const act = links.filter((l) => l.brandId === b.id && l.status === "active" && isFuture(l.endAt)).length;
+      const pend = links.filter((l) => l.brandId === b.id && l.status === "pending").length;
+      const d = card(box, `<div class="row" style="align-items:center">${seal(b, 56)}<div class="grow">
+        <div class="title">${esc(b.name)} ${b.verified ? `<span class="chip ok">Doğrulanmış</span>` : `<span class="chip warn">Doğrulanmamış</span>`} ${b.status === "suspended" ? `<span class="chip bad">Askıda</span>` : ""}${b.status === "closed" ? `<span class="chip bad">Kapalı</span>` : ""}</div>
+        <div class="muted">${esc(SECTORS[b.sector || ""] || b.sector)} · ${act} aktif · ${pend} bekleyen · yöneticiler: ${(b.managerIds || []).map(uname).join(", ") || "—"}</div></div>
+        <button class="b" data-a="e">Düzenle</button></div>`);
+      $('[data-a="e"]', d).onclick = () => openBrand(b);
+    }
+  });
+}
+function openBrand(b, app) {
+  openDrawer(b ? b.name : "Yeni marka", async (body) => {
+    const x = b || { name: app ? app.name : "", sector: "", logoBg: "light", about: "", website: app ? app.website || "" : "", instagram: app ? app.instagram || "" : "",
+      verified: false, status: "active", managerIds: app ? [app.userId] : [], ownerIds: app && app.role === "owner" ? [app.userId] : [],
+      logo: app ? app.logo || "" : "", logoBg: app ? app.logoBg || "light" : "light", logoShape: app ? app.logoShape || "round" : "round",
+      sector: app ? app.sector || "" : "", about: app ? app.about || "" : "", tagline: app ? app.tagline || "" : "", cover: app ? app.cover || "" : "" };
+    const mgrNames = [], ownNames = [];
+    const ownersOf = (x.ownerIds || []).filter((u) => (x.managerIds || []).includes(u));
+    for (const u of x.managerIds || []) { const s = await getDoc(doc(db, "users", u)).catch(() => null); if (s && s.exists()) { mgrNames.push("@" + s.data().username); if (ownersOf.includes(u)) ownNames.push("@" + s.data().username); } }
+    // Kurucu sanatçılar (kendi markası): sanatçı profili kimlikleri
+    const founderIds = [...(x.founderCreatorIds || [])];
+    if (!b && app && app.own && app.creatorId && !founderIds.includes(app.creatorId)) founderIds.push(app.creatorId);
+    const founderNames = [];
+    for (const cid of founderIds) { const s = await getDoc(doc(db, "creators", cid)).catch(() => null); if (s && s.exists()) { const o = await getDoc(doc(db, "users", s.data().ownerId)).catch(() => null); founderNames.push("@" + ((o && o.exists() && o.data().username) || s.data().name)); } }
+    body.innerHTML = `
+      <div class="card"><div class="row" style="align-items:center" id="pv">${seal(x, 96)}</div>
+        <label>Logo — SVG, PDF, PNG, JPG, WEBP, GIF, AVIF, HEIC… (oran korunur; etrafındaki boşluk otomatik kırpılır)</label><input type="file" id="lf" accept="image/*,.svg,.pdf,.heic,.heif,.avif,.webp,.ico,.bmp,application/pdf">
+        <label>Damga şekli</label><select id="lsh"><option value="round" ${x.logoShape !== "wide" ? "selected" : ""}>Yuvarlak (kare / yuvarlak logo)</option><option value="wide" ${x.logoShape === "wide" ? "selected" : ""}>Dikdörtgen pul (geniş / yazılı logo)</option></select>
+        <label>Logo zemini</label><select id="lb"><option value="light" ${x.logoBg !== "dark" ? "selected" : ""}>Açık (beyaz)</option><option value="dark" ${x.logoBg === "dark" ? "selected" : ""}>Koyu</option></select>
+        <label>Ad</label><input id="bn" value="${esc(x.name)}">
+        <label>Sektör</label><select id="bs">${Object.entries(SECTORS).map(([k, v]) => `<option value="${k}" ${k === (x.sector || "") ? "selected" : ""}>${v}</option>`).join("")}</select>
+        <label>Slogan (adın altındaki kısa satır, en fazla 80 karakter)</label><input id="bt" maxlength="80" value="${esc(x.tagline || "")}">
+        <label>Kapak görseli (marka sayfasının üstü)</label><input type="file" id="cf" accept="image/*,.heic,.heif,.webp,.avif">
+        <div id="cpv">${x.cover ? `<img src="data:image/jpeg;base64,${x.cover}" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-top:6px">` : ""}</div>
+        <label>Açıklama</label><textarea id="ba" rows="3">${esc(x.about || "")}</textarea>
+        <label>Web sitesi</label><input id="bw" value="${esc(x.website || "")}">
+        <label>Instagram</label><input id="bi" value="${esc(x.instagram || "")}">
+        <label>Ekip — markanın çalışanları (Noct kullanıcı adları, virgülle)</label><input id="bm" value="${esc(mgrNames.join(", "))}" placeholder="@kullanici1, @kullanici2">
+        <label>Sahipler — ekipten kimler kişi ekleyip çıkarabilir ve markayı kapatabilir (boşsa ilk kişi sahip olur)</label><input id="bo" value="${esc(ownNames.join(", "))}" placeholder="@kullanici1">
+        ${(x.inviteIds || []).length ? `<div class="muted">${(x.inviteIds || []).length} kişi davet edildi, kabul bekleniyor.</div>` : ""}
+        <label>Kurucu sanatçı — sanatçının kendi markasıysa (kullanıcı adı, virgülle). Sanatçı profilinde “Markaları” olarak görünür; bu sanatçıya sponsor olarak bağlanamaz.</label><input id="bf" value="${esc(founderNames.join(", "))}" placeholder="@sanatci">
+        ${app && app.own ? `<div class="muted">Başvuran “bu benim kendi markam” dedi.</div>` : ""}
+        <label>Logo kullanım izni / yetki belgesi notu (kim, ne zaman, hangi belge)</label><input id="bc2" value="${esc((x.logoConsent && x.logoConsent.note) || "")}">
+        <label><input type="checkbox" id="bv" ${x.verified ? "checked" : ""} style="width:auto"> Doğrulanmış (belgeler ve logo izni kontrol edildi)</label>
+        <label><input type="checkbox" id="bsu" ${x.status === "suspended" ? "checked" : ""} style="width:auto"> Askıya al (tüm damgalar gizlenir)</label>
+        <label><input type="checkbox" id="bcl" ${x.status === "closed" ? "checked" : ""} style="width:auto"> Kapalı (marka sahibi kapattı; işareti kaldırırsan yeniden açılır)</label>
+        <div class="btns"><button class="b acc" id="bsave">Kaydet</button>${b ? `<button class="b bad" id="bdel">Markayı sil</button>` : ""}</div>
+      </div>
+      ${b ? `<h3>Bağlantılar</h3><div id="blk"></div>` : ""}`;
+    let logo = x.logo || "", cover = x.cover || "";
+    $("#cf", body).onchange = (e) => guard(null, async () => { const f = e.target.files[0]; if (!f) return; cover = await readCover(f); $("#cpv", body).innerHTML = `<img src="data:image/jpeg;base64,${cover}" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-top:6px">`; });
+    $("#lf", body).onchange = (e) => guard(null, async () => { const f = e.target.files[0]; if (!f) return; logo = await readLogo(f); $("#pv", body).innerHTML = seal({ ...x, logo, logoBg: $("#lb", body).value, logoShape: $("#lsh", body).value }, 96); });
+    const pv = () => { $("#pv", body).innerHTML = seal({ ...x, logo, logoBg: $("#lb", body).value, logoShape: $("#lsh", body).value }, 96); };
+    $("#lb", body).onchange = pv; $("#lsh", body).onchange = pv;
+    $("#bsave", body).onclick = (e) => guard(e.target, async () => {
+      const name = $("#bn", body).value.trim(); if (!name) throw new Error("Ad gerekli");
+      const managerIds = await uidsOfUsernames($("#bm", body).value);
+      let ownerIds = (await uidsOfUsernames($("#bo", body).value)).filter((u) => managerIds.includes(u));
+      if (!ownerIds.length) ownerIds = managerIds.slice(0, 1);
+      const founderCreatorIds = [];
+      for (const u of await uidsOfUsernames($("#bf", body).value)) {
+        const cs = await getDocs(query(collection(db, "creators"), where("ownerId", "==", u), limit(5)));
+        const art = docs(cs).find((c) => c.kind !== "manager" && c.kind !== "organizer") || docs(cs)[0];
+        if (!art) throw new Error("Bu kullanıcının sanatçı profili yok");
+        founderCreatorIds.push(art.id);
+      }
+      const data = { name, sector: $("#bs", body).value, logoBg: $("#lb", body).value, logoShape: $("#lsh", body).value, logo, about: $("#ba", body).value.trim().slice(0, 600), tagline: $("#bt", body).value.trim().slice(0, 80), cover,
+        website: $("#bw", body).value.trim(), instagram: $("#bi", body).value.trim(), managerIds, ownerIds, founderCreatorIds,
+        verified: $("#bv", body).checked, status: $("#bsu", body).checked ? "suspended" : ($("#bcl", body).checked ? "closed" : "active"),
+        logoConsent: { note: $("#bc2", body).value.trim().slice(0, 300), by: auth.currentUser.uid, at: serverTimestamp() }, updatedAt: serverTimestamp() };
+      if (data.verified && !data.logo) throw new Error("Doğrulamadan önce logo yükle");
+      if (data.verified && !(x.verified)) { data.verifiedAt = serverTimestamp(); data.verifiedBy = auth.currentUser.uid; }
+      if (b) await updateDoc(doc(db, "brands", b.id), data);
+      else {
+        data.createdAt = serverTimestamp(); const ref = doc(collection(db, "brands")); await setDoc(ref, data);
+        if (app) await updateDoc(doc(db, "brandApplications", app.id), { status: "approved", brandId: ref.id, decidedAt: serverTimestamp(), decidedBy: auth.currentUser.uid });
+      }
+      toast("Kaydedildi"); closeDrawer(); await loadBrands(true); render();
+    });
+    if (b) {
+      $("#bdel", body).onclick = (e) => {
+        if (!confirm("“" + b.name + "” silinsin mi? Aktif bağlantıları önce bitir.")) return;
+        guard(e.target, async () => { await deleteDoc(doc(db, "brands", b.id)); closeDrawer(); await loadBrands(true); render(); toast("Silindi"); });
+      };
+      const links = (await loadLinks()).filter((l) => l.brandId === b.id);
+      const box = $("#blk", body);
+      if (!links.length) box.innerHTML = `<div class="muted">Bağlantı yok.</div>`;
+      links.forEach((l) => box.appendChild(linkCard(l, () => openBrand(b))));
+    }
+  });
+}
+async function openRules() {
+  openDrawer("Ülke kuralları", async (body) => {
+    const s = await getDoc(doc(db, "config", "brandRules")).catch(() => null);
+    const bl = (s && s.exists() && s.data().blocked) || { alcohol: ["TR"], tobacco: ["TR"], betting: ["TR"] };
+    body.innerHTML = `<div class="card"><p class="muted">Bu sektörlerdeki markalar, listedeki ülkelerdeki mekân / sanatçı / etkinliklere bağlanamaz; o ülkelerdeki izleyicilere damgaları ve marka sayfaları gösterilmez. Ülke kodlarını virgülle yaz (ör. TR, FR). Hukuki görüş almadan listeyi daraltma.</p>
+      ${["alcohol", "tobacco", "betting"].map((k) => `<label>${SECTORS[k]}</label><input data-k="${k}" value="${esc((bl[k] || []).join(", "))}">`).join("")}
+      <div class="btns"><button class="b acc" id="rs">Kaydet</button></div></div>`;
+    $("#rs", body).onclick = (e) => guard(e.target, async () => {
+      const blocked = {};
+      body.querySelectorAll("[data-k]").forEach((i) => { blocked[i.dataset.k] = i.value.split(",").map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z]{2}$/.test(x)); });
+      await setDoc(doc(db, "config", "brandRules"), { blocked, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
+      toast("Kaydedildi"); closeDrawer();
+    });
+  });
+}
+
+// Damga uygulamada görünüyor mu, görünmüyorsa neden
+function sealWhy(l) {
+  const b = (S.brands || []).find((x) => x.id === l.brandId) || {};
+  const why = [];
+  if (l.status !== "active") why.push(l.status === "pending" ? "karşı tarafın onayı bekleniyor" : "aktif değil");
+  if (!b.verified) why.push("marka doğrulanmamış");
+  if (b.status === "suspended") why.push("marka askıda");
+  if (!b.logo) why.push("logo yok");
+  if (!isFuture(l.endAt)) why.push("bitiş tarihi geçmiş");
+  if (!["event", "series"].includes(l.targetType) && isFuture(l.startAt)) why.push("başlangıç: " + fmtDay(l.startAt));
+  return why.length ? `<span class="chip warn">Görünmüyor</span> ${esc(why.join(", "))}` : `<span class="chip ok">Görünüyor</span>`;
+}
+function linkCard(l, after) {
+  const st = LINK_ST[l.status] || [l.status, ""];
+  const expired = l.status === "active" && !isFuture(l.endAt);
+  const d = el(`<div class="card"><div class="title">${esc(l.brandName)} → ${esc(l.targetName)} <span class="chip ${expired ? "" : st[1]}">${expired ? "Süresi doldu" : st[0]}</span></div>
+    <div class="kv"><b>Tür</b><span>${esc(BKIND_TR[l.kind] || l.kind)}</span><b>Tarihler</b><span>${fmtDay(l.startAt)} – ${fmtDay(l.endAt)}</span>
+      <b>Talep eden</b><span>${l.createdSide === "brand" ? "Marka" : l.createdSide === "admin" ? "Noct (admin)" : "Mekân / sanatçı"} · ${uname(l.createdBy)} · ${fmt(l.createdAt)}</span>
+      <b>Marka onayı</b><span>${l.brandApproval ? uname(l.brandApproval.by) + " · " + fmt(l.brandApproval.at) : "—"}</span>
+      <b>Partner onayı</b><span>${l.targetApproval ? uname(l.targetApproval.by) + " · " + fmt(l.targetApproval.at) : "—"}</span>
+      ${l.endedAt ? `<b>Bitiş</b><span>${l.endedBy ? uname(l.endedBy) : "Sistem"} · ${fmt(l.endedAt)} ${esc(l.endReason || "")}</span>` : ""}
+      ${l.note ? `<b>Not</b><span>${esc(l.note)}</span>` : ""}<b>Ülke</b><span>${esc(l.countryCode || "—")}</span>
+      <b>Damga</b><span>${sealWhy(l)}</span>
+      <b>Kayıt</b><span data-log class="muted">…</span></div>
+    <div class="btns">${l.status === "active" || l.status === "pending" ? `<button class="b" data-a="end">Bitir</button><button class="b bad" data-a="hide">Gizle (kural ihlali)</button>` : ""}</div></div>`);
+  fillUsers(d);
+  getDocs(collection(db, "brandLinks", l.id, "log")).then((s) => {
+    const list = docs(s).sort((a, b) => (toDate(a.at) || 0) - (toDate(b.at) || 0));
+    $("[data-log]", d).innerHTML = list.map((x) => `${fmt(x.at)} · ${esc(x.action)} · ${x.by ? uname(x.by) : "sistem"} (${esc(x.side)})${x.note ? " · “" + esc(x.note) + "”" : ""}`).join("<br>") || "—";
+    fillUsers(d);
+  }).catch(() => {});
+  const finish = async (status, note) => {
+    const at = Timestamp.now();
+    await updateDoc(doc(db, "brandLinks", l.id), { status, endedBy: auth.currentUser.uid, endedAt: at, endReason: note });
+    await setDoc(doc(collection(db, "brandLinks", l.id, "log")), { action: status === "hidden" ? "hidden" : "ended", by: auth.currentUser.uid, side: "admin", at, note });
+    await loadLinks(true); after && after();
+  };
+  $('[data-a="end"]', d)?.addEventListener("click", (e) => { const n = prompt("Bitirme notu (iki taraf görür):", ""); if (n === null) return; guard(e.target, () => finish("ended", n.trim().slice(0, 200))); });
+  $('[data-a="hide"]', d)?.addEventListener("click", (e) => { const n = prompt("Gizleme nedeni (iki taraf görür):", ""); if (n === null) return; guard(e.target, () => finish("hidden", n.trim().slice(0, 200))); });
+  return d;
+}
+
+function viewLinks(m) {
+  m.innerHTML = `<div class="toolbar"><div class="seg" id="lf"><button data-f="pending" class="on">Bekleyen</button><button data-f="active">Aktif</button><button data-f="past">Geçmiş</button><button data-f="all">Tümü</button></div>
+    <button class="b acc" id="nl">+ Admin ile bağlantı ekle</button><span class="muted" id="lc"></span></div><div id="ll"><div class="loading">Yükleniyor…</div></div>`;
+  let f = "pending";
+  const draw = () => {
+    const box = $("#ll"); box.innerHTML = "";
+    let list = S.links || [];
+    if (f === "pending") list = list.filter((l) => l.status === "pending");
+    if (f === "active") list = list.filter((l) => l.status === "active" && isFuture(l.endAt));
+    if (f === "past") list = list.filter((l) => !(l.status === "pending" || (l.status === "active" && isFuture(l.endAt))));
+    $("#lc").textContent = list.length + " bağlantı";
+    if (!list.length) return empty(box, "Bağlantı yok.");
+    list.forEach((l) => box.appendChild(linkCard(l, draw)));
+  };
+  m.querySelectorAll("#lf button").forEach((b) => (b.onclick = () => { m.querySelectorAll("#lf button").forEach((x) => x.classList.toggle("on", x === b)); f = b.dataset.f; draw(); }));
+  $("#nl").onclick = () => openNewLink(draw);
+  guard(null, async () => { await loadBrands(); await loadLinks(true); draw(); });
+}
+// Admin ile ekleme: iki tarafın YAZILI onayı alındıysa (ilk pilot dönemi için)
+function openNewLink(after) {
+  openDrawer("Admin ile bağlantı ekle", async (body) => {
+    const brands = (await loadBrands()).filter((b) => b.verified && b.status !== "suspended");
+    const creators = await loadCreators();
+    const series = docs(await getDocs(query(collection(db, "series"), where("status", "==", "published"), limit(300)))).sort((a, b) => String(a.title).localeCompare(String(b.title), "tr"));
+    const vs = S.biz.filter((b) => b.ownerId || (b.teamIds || []).length);
+    const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+    body.innerHTML = `<div class="card">
+      <p class="muted">Sadece iki tarafın da yazılı onayı varken kullan. Onaylar senin adına kaydedilir ve kayıtta “Noct (admin)” görünür.</p>
+      <label>Marka</label><select id="nb">${brands.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select>
+      <label>Tür</label><select id="nk">${Object.entries(BKIND_TR).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      <div id="tgt"></div>
+      <label>Başlangıç</label><input type="date" id="ns" value="${today}"><label>Bitiş</label><input type="date" id="ne" value="${later}">
+      <label>Onay belgesi notu</label><input id="nn" placeholder="ör. 12.06 tarihli e-postalar, iki taraf">
+      <div class="btns"><button class="b acc" id="ngo">Ekle</button></div></div>`;
+    const drawTgt = () => {
+      const t = KIND_TYPE[$("#nk", body).value];
+      const box = $("#tgt", body);
+      if (t === "venue" || t === "event") {
+        box.innerHTML = `<label>Mekân</label><select id="nv">${vs.map((v) => `<option value="${v.id}">${esc(v.name)}</option>`).join("")}</select>${t === "event" ? `<label>Etkinlik</label><select id="nev"></select>` : ""}`;
+        const fillEv = () => { const v = vs.find((x) => x.id === $("#nv", body).value); const evs = ((v && v.events) || []).filter((e) => !e.isCancelled && isFuture(e.endTime));
+          if ($("#nev", body)) $("#nev", body).innerHTML = evs.map((e) => `<option value="${esc(e.id)}">${esc(e.title)} · ${fmtDay(e.startTime)}</option>`).join(""); };
+        $("#nv", body).onchange = fillEv; fillEv();
+      } else if (t === "artist") {
+        box.innerHTML = `<label>Sanatçı</label><select id="nc">${creators.filter((c) => c.kind !== "manager").map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>`;
+      } else {
+        box.innerHTML = `<label>Seri</label><select id="nse">${series.map((s) => `<option value="${s.id}">${esc(s.title)} · ${esc(s.ownerName || "")}</option>`).join("")}</select>`;
+      }
+    };
+    $("#nk", body).onchange = drawTgt; drawTgt();
+    $("#ngo", body).onclick = (e) => guard(e.target, async () => {
+      const b = brands.find((x) => x.id === $("#nb", body).value); if (!b) throw new Error("Marka seç");
+      const kind = $("#nk", body).value, t = KIND_TYPE[kind];
+      const start = new Date($("#ns", body).value + "T00:00:00"), end = new Date($("#ne", body).value + "T23:59:00");
+      if (!(end > start) || end < new Date()) throw new Error("Tarihleri kontrol et");
+      if (end - start > 366 * 864e5) throw new Error("En fazla 12 ay");
+      let key, name, venueId = "", eventId = "", creatorId = "", seriesId = "", party = [], country = "";
+      const countryOf = (la, lo) => (!la && !lo) ? "" : (la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9 ? "TR" : "XX");
+      if (t === "venue" || t === "event") {
+        const v = vs.find((x) => x.id === $("#nv", body).value); venueId = v.id; party = [v.ownerId, ...(v.teamIds || [])].filter(Boolean); country = countryOf(v.coordinateLat, v.coordinateLon);
+        if (t === "event") { const ev = (v.events || []).find((x) => x.id === $("#nev", body).value); if (!ev) throw new Error("Etkinlik seç"); eventId = ev.id; key = `event:${v.id}:${ev.id}`; name = `${ev.title} · ${v.name}`; }
+        else { key = `venue:${v.id}`; name = v.name; }
+      } else {
+        const cid = t === "artist" ? $("#nc", body).value : (series.find((s) => s.id === $("#nse", body).value) || {}).ownerCreatorId;
+        const c = creators.find((x) => x.id === cid); if (!c) throw new Error("Profil bulunamadı");
+        creatorId = c.id; party = [...new Set([c.ownerId, ...(c.teamIds || []), ...(((c.delegates || {}).brands) || [])].filter(Boolean))];
+        if (t === "artist") { key = `artist:${c.id}`; name = c.name; country = c.countryCode || "TR"; }
+        else { const s = series.find((x) => x.id === $("#nse", body).value); seriesId = s.id; key = `series:${s.id}`; name = s.title; }
+      }
+      const rules = await getDoc(doc(db, "config", "brandRules")).catch(() => null);
+      const bl = ((rules && rules.exists() && rules.data().blocked) || { alcohol: ["TR"], tobacco: ["TR"], betting: ["TR"] })[b.sector] || [];
+      if (bl.length && t !== "series" && (!country || bl.includes(country))) throw new Error("Bu sektördeki marka bu ülkedeki partnere bağlanamaz");
+      const me = auth.currentUser.uid, at = Timestamp.now(), note = $("#nn", body).value.trim().slice(0, 200);
+      const ref = doc(collection(db, "brandLinks"));
+      await setDoc(ref, { brandId: b.id, brandName: b.name, kind, targetType: t, targetKey: key, targetName: name, venueId, eventId, creatorId, seriesId,
+        startAt: Timestamp.fromDate(start), endAt: Timestamp.fromDate(end), status: "active", createdSide: "admin", createdBy: me, createdAt: at,
+        brandApproval: { by: me, at }, targetApproval: { by: me, at }, countryCode: country, sector: b.sector || "", note,
+        partyIds: [...new Set([...(b.managerIds || []), ...party])].filter(Boolean) });
+      await setDoc(doc(collection(db, "brandLinks", ref.id, "log")), { action: "created", by: me, side: "admin", at, note: note || "İki tarafın yazılı onayıyla admin ekledi" });
+      await setDoc(doc(collection(db, "brandLinks", ref.id, "log")), { action: "approved", by: me, side: "admin", at, note: "" });
+      toast("Eklendi"); closeDrawer(); await loadLinks(true); after && after();
+    });
+  });
+}
+
+// ================= SERİLER =================
+function viewSeries(m) {
+  m.innerHTML = `<div class="toolbar"><input id="sq" placeholder="Seri ya da sanatçı ara…"><span class="muted" id="sc"></span></div><div id="sl"><div class="loading">Yükleniyor…</div></div>`;
+  const draw = () => {
+    const q = trLower($("#sq").value.trim());
+    const list = (S.series || []).filter((s) => !q || trLower(s.title).includes(q) || trLower(s.ownerName).includes(q));
+    $("#sc").textContent = list.length + " seri";
+    const box = $("#sl"); box.innerHTML = "";
+    if (!list.length) return empty(box, "Seri yok.");
+    for (const s of list) {
+      const d = card(box, `<div class="row">${img(s.poster)}<div class="grow"><div class="title">${esc(s.title)} <span class="chip ${s.status === "published" ? "ok" : ""}">${s.status === "published" ? "Yayında" : "Taslak"}</span></div>
+        <div class="muted">${esc(s.kind)} · ${esc(s.ownerName || "")} · oluşturan ${uname(s.createdBy)} · ${ago(s.createdAt)}</div><div data-stops class="muted">…</div></div></div>
+        <div class="btns">${s.status === "published" ? `<button class="b" data-a="un">Yayından kaldır</button>` : ""}<button class="b bad" data-a="del">Seriyi sil</button></div>`);
+      getDocs(collection(db, "series", s.id, "stops")).then((x) => {
+        const st = docs(x).sort((a, b) => (toDate(a.startAt) || 0) - (toDate(b.startAt) || 0));
+        $("[data-stops]", d).innerHTML = st.map((y) => `${fmtDay(y.startAt)} · ${esc(y.venueName)} (${esc(y.city || "")}${y.countryCode ? " " + esc(y.countryCode) : ""}) · <b>${esc(y.status)}</b>`).join("<br>") || "Durak yok";
+      }).catch(() => {});
+      $('[data-a="un"]', d)?.addEventListener("click", (e) => guard(e.target, async () => { await updateDoc(doc(db, "series", s.id), { status: "draft" }); s.status = "draft"; draw(); toast("Yayından kaldırıldı"); }));
+      $('[data-a="del"]', d).onclick = (e) => {
+        if (!confirm("“" + s.title + "” silinsin mi? Mekânların etkinlikleri silinmez.")) return;
+        guard(e.target, async () => {
+          const x = await getDocs(collection(db, "series", s.id, "stops")); await Promise.all(x.docs.map((y) => deleteDoc(y.ref)));
+          await deleteDoc(doc(db, "series", s.id)); S.series = S.series.filter((y) => y.id !== s.id); draw(); toast("Silindi");
+        });
+      };
+    }
+  };
+  $("#sq").oninput = draw;
+  guard(null, async () => { S.series = docs(await getDocs(query(collection(db, "series"), limit(500)))).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0)); draw(); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# Xcode kullanıcıya özel dosyalar
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Eski elle alınmış yedekler (artık git kullanılıyor)
+_yedek/
+
+# Cloudflare / Node
+node_modules/
+.wrangler/
+.dev.vars

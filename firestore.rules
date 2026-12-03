@@ -1,0 +1,1070 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Bir liste alanında (arkadaşlar, istekler...) değişen tek şey benim kimliğim mi?
+    function onlyMyUidChanged(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return before.difference(after).union(after.difference(before)).hasOnly([request.auth.uid]);
+    }
+
+    // Admin: Firebase Console'da admins/{kendi uid'in} dokümanı olan kişi
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // İki kişiden biri diğerini engellemiş mi? (engelliyse false)
+    function notBlockedBetween(a, b) {
+      return !exists(/databases/$(database)/documents/blocks/$(a + '_' + b))
+          && !exists(/databases/$(database)/documents/blocks/$(b + '_' + a));
+    }
+
+    // Herkese açık profilde artık tutulmayan alanlar (presence / private/state / sunucu yazar).
+    // Eski kayıtlardan sadece SİLİNEBİLİRLER, yeniden yazılamazlar.
+    function movedUserKeys() {
+      return ['currentVenueId', 'checkInAt', 'lastSeenAt', 'isRadarActive', 'lastActiveAt', 'lastLocationLat', 'lastLocationLon',
+              'blocked', 'vibes', 'rewardsClaimed', 'visitedVenueIds', 'venueVisits', 'checkInDays',
+              'going', 'interested', 'tonightStatus', 'tonightStatusAt', 'checkInCount'];
+    }
+    // Özel bilgiler herkese açık profilde tutulmaz (eski kayıtlardan sadece silinebilir)
+    function privateUserKeys() {
+      return ['email', 'countryCode', 'phone', 'birthDate', 'gender'];
+    }
+    // Arkadaş listesi ve istekler: sadece social/{id} kaydında
+    function socialKeys() {
+      return ['friends', 'incomingRequests', 'outgoingRequests'];
+    }
+    function onlyRemoves(keys) {
+      let d = request.resource.data.diff(resource.data);
+      return !d.addedKeys().hasAny(keys) && !d.changedKeys().hasAny(keys);
+    }
+
+    // Askıya alınmış hesap yeni içerik oluşturamaz
+    function notBanned() {
+      return !exists(/databases/$(database)/documents/banned/$(request.auth.uid));
+    }
+
+    // Bu güncellemede değişen alanlar
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // MEKÂN EKİBİ: ana sahip 5, ortak sahip 4, müdür 3, etkinlik müdürü 2, kapı/personel 1, yok 0
+    function teamRank(r) {
+      return r == 'owner' ? 4 : (r == 'manager' ? 3 : (r == 'events' ? 2 : (r == 'staff' ? 1 : 0)));
+    }
+    function rankIn(data, uid) {
+      return data.get('ownerId', '') == uid ? 5 : teamRank(data.get('team', {}).get(uid, ''));
+    }
+    // Sanatçı / organizatör profili adına iş yapabilir mi: sahip, ekip (etkinlik müdürü+) ya da sanatçının izin verdiği menajer
+    // perm: 'gigs' / 'series' / 'brands'
+    // Sanatçının "profil" izni verdiği menajer mi (sanatçı profili kimliği = kullanıcı kimliği)
+    function isProfileDelegate(uid) {
+      return exists(/databases/$(database)/documents/creators/$(uid))
+        && request.auth.uid in get(/databases/$(database)/documents/creators/$(uid)).data.get('delegates', {}).get('profile', []);
+    }
+    function canRunCreator(cid, perm) {
+      let c = get(/databases/$(database)/documents/creators/$(cid)).data;
+      return rankIn(c, request.auth.uid) >= 2 || request.auth.uid in c.get('delegates', {}).get(perm, []);
+    }
+    function myVenueRank(bizId) {
+      return rankIn(get(/databases/$(database)/documents/businesses/$(bizId)).data, request.auth.uid);
+    }
+
+    // Ekip değişikliği (teamChange.uid = değişen kişi):
+    //  - kişi KENDİSİ: daveti kabul / ret, ekipten ayrılma
+    //  - müdür: sadece kendinden DÜŞÜK rolleri davet eder, değiştirir, çıkarır
+    //  - sahipler: başka sahip de ekleyebilir; bir sahibi sadece ana sahip çıkarabilir. Ana sahip asla çıkarılamaz.
+    function validTeamChange() {
+      let t = request.resource.data.get('teamChange', {}).get('uid', '');
+      let oldTeam = resource.data.get('team', {});
+      let newTeam = request.resource.data.get('team', {});
+      let oldInv = resource.data.get('teamInvites', {});
+      let newInv = request.resource.data.get('teamInvites', {});
+      return t is string && t != ''
+        && newTeam.diff(oldTeam).affectedKeys().hasOnly([t])
+        && newInv.diff(oldInv).affectedKeys().hasOnly([t])
+        && request.resource.data.get('teamIds', []).toSet() == newTeam.keys().toSet()
+        && request.resource.data.get('invitedIds', []).toSet() == newInv.keys().toSet()
+        && (teamRank(newTeam.get(t, '')) > 0 || !(t in newTeam))
+        && (teamRank(newInv.get(t, '')) > 0 || !(t in newInv))
+        && teamMove(t, rankIn(resource.data, request.auth.uid),
+                    teamRank(oldTeam.get(t, '')), teamRank(newTeam.get(t, '')),
+                    teamRank(oldInv.get(t, '')), teamRank(newInv.get(t, '')));
+    }
+
+    // t: değişen kişi, actor: işlemi yapanın rütbesi, oT/nT: eski/yeni ekip rütbesi, oI/nI: eski/yeni davet rütbesi
+    function teamMove(t, actor, oT, nT, oI, nI) {
+      let lim = actor >= 4 ? 5 : actor;
+      return (t == request.auth.uid && nI == 0 && (nT == 0 || nT == oT || nT == oI))
+        || (t != request.auth.uid && actor >= 3 && t != resource.data.get('ownerId', '')
+            && oT < actor && oI < lim && nT < lim && nI < lim
+            && (nT == 0 || oT > 0));
+    }
+
+    // Ziyaret sonrası ortam oyu: sadece gittiği mekâna, gece başına bir kez, +1
+    function validVibe(bizId) {
+      let t = request.resource.data.get('vibeTouch', '');
+      let before = resource.data.get('vibe', {});
+      let after = request.resource.data.get('vibe', {});
+      let k = bizId + '|' + t.split('_')[0];
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)/private/state).data;
+      let meAfter = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/state).data;
+      return t is string && t.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[fob]$')
+        && after.diff(before).affectedKeys().hasOnly([t])
+        && after.get(t, 0) - before.get(t, 0) == 1
+        && bizId in me.get('visitedVenueIds', [])
+        && !(k in me.get('vibes', {}))
+        && k in meAfter.get('vibes', {});
+    }
+
+    // Bir liste alanında hiçbir şey EKLENMEDİ mi? (sadece çıkarma serbest)
+    // Kendi listeme eklenen herkes, önceden başka bir listemde olmalı (ör. arkadaş = bana istek atmış biri)
+    function addedOnlyFrom(field, source) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after.difference(before).hasOnly(resource.data.get(source, []));
+    }
+
+    function nothingAdded(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after.difference(before).size() == 0;
+    }
+
+    // ---------------------------------------------------------------
+    // KULLANICILAR (herkese açık profil). Arkadaş listesi ve istekler burada DEĞİL: social/{id}
+    // ---------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId
+        && !('memberNo' in request.resource.data)
+        // E-posta, telefon, doğum tarihi, cinsiyet: sadece özel kayıtta (users/{id}/private/profile)
+        && !request.resource.data.keys().hasAny(privateUserKeys())
+        // Arkadaşlar ve istekler: sadece social/{id}
+        && !request.resource.data.keys().hasAny(socialKeys());
+      allow delete: if signedIn() && request.auth.uid == userId;
+      allow update: if signedIn() && (
+        // KENDİ profilin: puan tek seferde en fazla 500 artabilir, fotoğraf boyutu sınırlı
+        (request.auth.uid == userId
+          && onlyRemoves(movedUserKeys())
+          && onlyRemoves(privateUserKeys())
+          && onlyRemoves(socialKeys())
+          // Üye numarasını sadece sunucu verir
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['memberNo'])
+          && request.resource.data.get('noctScore', 0) - resource.data.get('noctScore', 0) <= 500
+          && request.resource.data.get('friendCount', 0) is int
+          && request.resource.data.get('friendCount', 0) >= 0 && request.resource.data.get('friendCount', 0) <= 100000
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['profileImgBase64'])
+              || request.resource.data.get('profileImgBase64', '').size() < 200000)
+          && request.resource.data.get('bio', '').size() <= 300
+          && request.resource.data.get('displayName', '').size() <= 30
+          && request.resource.data.get('searchKeys', []).size() <= 120
+          && request.resource.data.get('interests', []).size() <= 10)
+        // Sanatçının "profil" izni verdiği menajer: profil fotoğrafı ve hakkında yazısı
+        || (exists(/databases/$(database)/documents/creators/$(userId))
+            && request.auth.uid in get(/databases/$(database)/documents/creators/$(userId)).data.get('delegates', {}).get('profile', [])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['profileImgBase64', 'bio'])
+            && request.resource.data.get('profileImgBase64', '').size() < 200000
+            && request.resource.data.get('bio', '').size() <= 300)
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // ARKADAŞLIK: arkadaş listesi + gelen / giden istekler
+    // Okuma: kişinin kendisi; profili herkese açıksa giriş yapan herkes; "sadece arkadaşlar" profilinde sadece arkadaşları.
+    // ---------------------------------------------------------------
+    match /social/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId
+        || get(/databases/$(database)/documents/users/$(userId)).data.get('profilePrivate', false) != true
+        || request.auth.uid in resource.data.get('friends', []));
+      // Yeni hesap boş listelerle başlar (kimse kendini birinin arkadaşı yapamaz)
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(socialKeys())
+        && request.resource.data.get('friends', []).size() == 0
+        && request.resource.data.get('incomingRequests', []).size() == 0
+        && request.resource.data.get('outgoingRequests', []).size() == 0;
+      allow delete: if signedIn() && request.auth.uid == userId;
+      allow update: if signedIn() && request.resource.data.keys().hasOnly(socialKeys()) && (
+        // KENDİ listelerim: gelen istekleri uyduramam (sadece silebilirim); arkadaş olarak sadece bana istek atanı eklerim
+        (request.auth.uid == userId
+          && nothingAdded('incomingRequests')
+          && addedOnlyFrom('friends', 'incomingRequests')
+          && request.resource.data.get('outgoingRequests', []).size() <= 1000)
+        // BAŞKASININ listeleri: sadece KENDİ kimliğimi ekleyip çıkarabilirim
+        || (request.auth.uid != userId
+            && onlyMyUidChanged('incomingRequests')
+            // Sanatçı arkadaşlık isteklerini kapattıysa yeni istek atılamaz (sadece takip)
+            && (nothingAdded('incomingRequests')
+                || !exists(/databases/$(database)/documents/creators/$(userId))
+                || get(/databases/$(database)/documents/creators/$(userId)).data.get('friendRequestsOff', false) == false)
+            && onlyMyUidChanged('outgoingRequests') && nothingAdded('outgoingRequests')
+            && onlyMyUidChanged('friends')
+            // Beni zorla arkadaş yapamazsın: sadece benim istek attığım kişi beni ekleyebilir
+            && (nothingAdded('friends') || request.auth.uid in resource.data.get('outgoingRequests', []))
+            // Engelli biriyle yeni istek / arkadaşlık kurulamaz (silmek her zaman serbest)
+            && ((nothingAdded('incomingRequests') && nothingAdded('friends')) || (notBanned() && notBlockedBetween(request.auth.uid, userId))))
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // ÖZEL BİLGİLER (e-posta, doğum tarihi...) — SADECE kullanıcının kendisi
+    // ---------------------------------------------------------------
+    // SANATÇI PROFİLLERİ
+    match /creators/{cid} {
+      allow read: if true;
+      // Sadece admin açar (başvuru onaylanınca)
+      allow create: if isAdmin();
+      allow update: if signedIn() && (
+        (resource.data.ownerId == request.auth.uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'kind', 'verified', 'followerCount', 'featuredUntil', 'heat', 'heatHist',
+                                                                              'team', 'teamIds', 'teamInvites', 'invitedIds', 'teamChange', 'countryCode'])
+          && request.resource.data.get('img', '').size() < 200000)
+        // Takipçi sayısını sadece sunucu (worker) yazar
+        // Organizatör / menajer ekibi: mekân ekibiyle aynı kurallar
+        || (changed().hasOnly(['team', 'teamIds', 'teamInvites', 'invitedIds', 'teamChange']) && validTeamChange())
+        // Menajer ekibi (müdür ve üstü): gönderdiğim temsil davetleri listesi
+        || (rankIn(resource.data, request.auth.uid) >= 3 && changed().hasOnly(['repInvites']))
+        // Sanatçının "profil" izni verdiği menajer: fotoğraf, hakkında, türler, linkler
+        || (request.auth.uid in resource.data.get('delegates', {}).get('profile', [])
+          && changed().hasOnly(['img', 'bio', 'genres', 'city', 'instagram', 'spotify', 'soundcloud', 'youtube'])
+          && request.resource.data.get('img', '').size() < 200000
+          && request.resource.data.get('bio', '').size() <= 300)
+        || isAdmin()
+      );
+      allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // MENAJER ↔ SANATÇI: menajer davet eder; izinleri ve kabulü yalnızca sanatçı yazar; iki taraf da bitirir
+    match /creators/{cid}/reps/{mid} {
+      function artistDoc() { return get(/databases/$(database)/documents/creators/$(cid)).data; }
+      function mgrDoc() { return get(/databases/$(database)/documents/creators/$(mid)).data; }
+      function noPerms() {
+        let p = request.resource.data.get('perms', {});
+        return p.get('gigs', false) == false && p.get('series', false) == false && p.get('brands', false) == false;
+      }
+      allow read: if signedIn() && (artistDoc().ownerId == request.auth.uid || rankIn(mgrDoc(), request.auth.uid) >= 3 || isAdmin());
+      allow create: if signedIn() && notBanned() && mgrDoc().get('kind', '') == 'manager' && request.resource.data.managerCreatorId == mid && (
+        // menajer davet eder (izinsiz)
+        (rankIn(mgrDoc(), request.auth.uid) >= 3 && request.resource.data.status == 'invited' && noPerms())
+        // sanatçı menajerini kendisi ekler (izinleri o seçer, menajer kabul edince geçerli olur)
+        || (artistDoc().ownerId == request.auth.uid && request.resource.data.status == 'requested')
+      );
+      allow update: if signedIn() && (
+        // sanatçı: daveti kabul / izin değiştir / bitir (kendi isteğini kendisi "aktif" yapamaz)
+        (artistDoc().ownerId == request.auth.uid
+          && (request.resource.data.status == 'ended' || (request.resource.data.status == 'active' && resource.data.status in ['invited', 'active']))
+          && changed().hasOnly(['status', 'perms', 'acceptedAt', 'endedAt', 'endedBy']))
+        // sanatçı: bitmiş temsili yeniden ister
+        || (artistDoc().ownerId == request.auth.uid && resource.data.status == 'ended' && request.resource.data.status == 'requested'
+          && request.resource.data.managerCreatorId == mid)
+        // menajer: sanatçının isteğini kabul / ret
+        || (rankIn(mgrDoc(), request.auth.uid) >= 3 && resource.data.status == 'requested'
+          && request.resource.data.status in ['active', 'ended']
+          && changed().hasOnly(['status', 'acceptedAt', 'endedAt', 'endedBy']))
+        || (rankIn(mgrDoc(), request.auth.uid) >= 3 && request.resource.data.status == 'ended'
+          && changed().hasOnly(['status', 'endedAt', 'endedBy']))
+        || (rankIn(mgrDoc(), request.auth.uid) >= 3 && resource.data.status == 'ended'
+          && request.resource.data.status == 'invited' && request.resource.data.managerCreatorId == mid && noPerms())
+        || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Sanatçı duyuruları: günde 1
+    match /creators/{cid}/announcements/{day} {
+      allow read: if true;
+      allow create: if signedIn() && notBanned()
+        && get(/databases/$(database)/documents/creators/$(cid)).data.ownerId == request.auth.uid
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.text.size() <= 280
+        && request.resource.data.get('views', 0) == 0;
+      // Görüntülenme sayısını sadece sunucu (worker) yazar
+      allow delete: if signedIn() && get(/databases/$(database)/documents/creators/$(cid)).data.ownerId == request.auth.uid;
+    }
+
+    // Kullanıcıların eklediği etiketler (müzik türü, özellik, ilgi alanı...): herkes okur, giriş yapan sayaç artırır
+    match /tagSuggestions/{cat} {
+      // Her yazımda tek etiket (tagTouch) +1 artar; etiket silinemez, sayı elle yazılamaz
+      function tagStepOk() {
+        let t = request.resource.data.get('tagTouch', '');
+        let before = resource == null ? {} : resource.data.get('counts', {});
+        let after = request.resource.data.get('counts', {});
+        return t is string && t.size() >= 1 && t.size() <= 60
+          && after.diff(before).affectedKeys().hasOnly([t])
+          && after.get(t, 0) - before.get(t, 0) == 1;
+      }
+      allow read: if true;
+      allow create, update: if signedIn() && notBanned()
+        && request.resource.data.keys().hasOnly(['counts', 'tagTouch'])
+        && request.resource.data.counts.size() <= 3000
+        && tagStepOk();
+      allow delete: if isAdmin();
+    }
+
+    // Öne çıkarma talepleri: mekân ekibi ya da sanatçı ister, admin onaylar
+    match /featureRequests/{id} {
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.days in [1, 3, 7]
+        && request.resource.data.kind in ['event', 'venue', 'artist'];
+      allow read: if signedIn() && (resource.data.requesterId == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if signedIn() && (resource.data.requesterId == request.auth.uid || isAdmin());
+    }
+
+    // Sanatçı başvuruları (kanıt + admin onayı)
+    match /creatorClaims/{id} {
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // Sanatçının kendi önerilerini tüm mekânlarda listelemesi (collection group)
+    match /{path=**}/gigRequests/{gid} {
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // GÜVENLİ GECE: sadece seçilen arkadaşlar okuyabilir
+    match /users/{userId}/safety/{docId} {
+      allow read: if signedIn() && (request.auth.uid == userId || request.auth.uid in resource.data.get('to', []));
+      allow write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow read, delete: if signedIn() && request.auth.uid == userId;
+      // Gece geçmişini (check-in kayıtları) sadece sunucu yazar; kişi kendi geçmişini uyduramaz
+      allow create: if signedIn() && request.auth.uid == userId
+        && (docId != 'state' || !request.resource.data.keys().hasAny(['visitedVenueIds', 'venueVisits', 'checkInDays', 'attendLog']));
+      allow update: if signedIn() && request.auth.uid == userId
+        && (docId != 'state' || onlyRemoves(['visitedVenueIds', 'venueVisits', 'checkInDays', 'attendLog']));
+    }
+
+    // ŞU AN: hangi mekânda (sunucu yazar), online, radar konumu (~500 m). Gizli moddakiler yazmaz.
+    match /presence/{uid} {
+      allow read: if signedIn();
+      // Konum (~500 m) sadece "Radarda görün" açıkken tutulabilir
+      function locOnlyIfVisible() {
+        return request.resource.data.get('radarVisible', false) == true
+          || !request.resource.data.keys().hasAny(['lastLocationLat', 'lastLocationLon', 'radarCell']);
+      }
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastSeenAt', 'isRadarActive', 'lastActiveAt', 'lastLocationLat', 'lastLocationLon', 'radarCell', 'radarVisible'])
+        && locOnlyIfVisible();
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['currentVenueId', 'checkInAt', 'lastSeenAt', 'isRadarActive', 'lastActiveAt', 'lastLocationLat', 'lastLocationLon', 'radarCell', 'radarVisible'])
+        && request.resource.data.get('radarCell', '').size() <= 24
+        && onlyRemoves(['currentVenueId', 'checkInAt'])
+        && locOnlyIfVisible();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ARKADAŞ GÖRÜNÜMÜ: sadece kişinin arkadaşları okur (gidiyorum, bu gece durumu, mekân geçmişi)
+    match /friendsView/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || request.auth.uid in resource.data.get('viewers', []));
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.get('viewers', []).hasOnly(get(/databases/$(database)/documents/social/$(uid)).data.get('friends', []));
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ENGELLER: sadece iki taraf görür; engeli koyan kaldırır
+    match /blocks/{bid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.users;
+      allow create: if signedIn()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.target is string && request.resource.data.target != request.auth.uid
+        && bid == request.auth.uid + '_' + request.resource.data.target
+        && request.resource.data.users == [request.auth.uid, request.resource.data.target];
+      allow delete: if signedIn() && resource.data.by == request.auth.uid;
+    }
+
+    // CHECK-IN KAYDI: sadece sunucu okur ve yazar
+    match /activity/{uid} {
+      allow read, write: if false;
+    }
+
+    // ANLIK BİLDİRİM JETONU: sadece sahibi yazar/siler; kimse okuyamaz (bildirim sunucusu servis hesabıyla okur)
+    match /pushTokens/{uid} {
+      allow read: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['token', 'lang', 'updatedAt'])
+                            && request.resource.data.token is string && request.resource.data.token.size() < 400;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // REHBERDEN BULMA: belge kimliği = karıştırılmış e-posta/telefon kodu, içinde sadece kullanıcı kimliği.
+    // Sadece tek tek okunabilir (kod bilinmeden listelenemez). Herkes yalnızca kendi kaydını yazar/siler.
+    match /contactIndex/{h} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------
+    // PROFİL FOTOĞRAFLARI (en fazla 6 — uygulama sınırlıyor)
+    // ---------------------------------------------------------------
+    match /users/{userId}/photos/{photoId} {
+      // "Sadece arkadaşlar" profilinde fotoğrafları sadece sahibi ve arkadaşları görür
+      allow read: if signedIn() && (request.auth.uid == userId
+        || get(/databases/$(database)/documents/users/$(userId)).data.get('profilePrivate', false) != true
+        || request.auth.uid in get(/databases/$(database)/documents/social/$(userId)).data.get('friends', []));
+      allow create: if signedIn() && (request.auth.uid == userId || isProfileDelegate(userId))
+        && request.resource.data.keys().hasOnly(['id', 'imageBase64', 'createdAt'])
+        && request.resource.data.imageBase64.size() < 300000;
+      allow delete: if signedIn() && (request.auth.uid == userId || isProfileDelegate(userId));
+    }
+
+    // ---------------------------------------------------------------
+    // KULLANICI ADI REZERVASYONLARI (aynı kullanıcı adı iki kişide olmasın)
+    // Kayıttan ÖNCE müsait mi diye herkes tek tek bakabilir; liste çekilemez.
+    // ---------------------------------------------------------------
+    match /usernames/{name} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------
+    // İŞLETMELER (harita herkese açık)
+    // ---------------------------------------------------------------
+    match /businesses/{bizId} {
+      allow read: if true;
+      // Yeni mekânı sadece admin açar (başvuru onaylanınca)
+      allow create: if isAdmin();
+      allow update: if signedIn() && (
+        // Sayaçları (takipçi, görüntülenme, bilet tıklaması, gidiyorum / ilgileniyorum, içeride, check-in) sadece sunucu (worker) yazar
+        // Mekâna gitmiş herkes: ziyaret sonrası ortam oyu
+        (changed().hasOnly(['vibe', 'vibeTouch']) && validVibe(bizId))
+        // Sahip ve müdür: profil, fotoğraf, etkinlik, rezervasyon ayarları (ekip, sahiplik ve öne çıkarma HARİÇ)
+        || (rankIn(resource.data, request.auth.uid) >= 3
+            && !changed().hasAny(['featuredEvents', 'featuredUntil', 'isPublic', 'heat', 'heatHist', 'osmRef', 'wikidata', 'ownerId', 'team', 'teamIds', 'teamInvites', 'invitedIds', 'teamChange', 'vibe', 'vibeTouch', 'rsvp', 'rsvpTouch', 'visitors', 'checkInTotal', 'checkInHours',
+                                  'followerCount', 'viewCount', 'ticketClicks',
+                                  'coordinateLat', 'coordinateLon', 'country', 'province', 'district'])
+            // Adres sadece Noct onayıyla değişir (venueChanges)
+            && request.resource.data.get('details', {}).get('address', '') == resource.data.get('details', {}).get('address', ''))
+        // Etkinlik müdürü: sadece etkinlikler
+        || (rankIn(resource.data, request.auth.uid) >= 2
+            && changed().hasOnly(['events', 'reservableEventIds']))
+        // Ekip: davet, kabul, rol değişikliği, çıkarma, ayrılma
+        || (changed().hasOnly(['team', 'teamIds', 'teamInvites', 'invitedIds', 'teamChange']) && validTeamChange())
+        // Sahip hesabını silerken mekânı sahipsiz bırakabilir
+        || (resource.data.get('ownerId', '') == request.auth.uid
+            && changed().hasOnly(['ownerId']) && request.resource.data.ownerId == '')
+        // Admin her şeyi yapabilir (başvuru onayı, öne çıkarma, sahip değişikliği)
+        || isAdmin()
+      );
+      allow delete: if signedIn() && (resource.data.get('ownerId', '') == request.auth.uid || isAdmin());
+    }
+
+    // MEKÂN GÜNLÜK İSTATİSTİKLERİ: herkes birer birer artırabilir, ekipte etkinlik müdürü ve üstü okur
+    match /businesses/{bizId}/stats/{day} {
+      allow read: if signedIn() && myVenueRank(bizId) >= 2;
+      // Sadece sunucu (worker) yazar: kişi başına tekil sayım
+    }
+
+    // ETKİNLİK AFİŞLERİ: herkes görür, etkinlik müdürü ve üstü yazar / siler
+    // Duyurular: mekân ekibi günde 1 (belge kimliği = gün)
+    match /businesses/{bizId}/announcements/{day} {
+      allow read: if true;
+      allow create: if signedIn() && notBanned() && myVenueRank(bizId) >= 2
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.text.size() <= 280
+        && request.resource.data.get('views', 0) == 0;
+      // Görüntülenme sayısını sadece sunucu (worker) yazar
+      allow delete: if signedIn() && myVenueRank(bizId) >= 2;
+    }
+
+    // Sanatçının mekâna etkinlik önerisi
+    match /businesses/{bizId}/gigRequests/{gid} {
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.venueId == bizId
+        && request.resource.data.status == 'pending'
+        && canRunCreator(request.resource.data.creatorId, 'gigs')
+        && request.resource.data.get('posterBase64', '').size() < 400000
+        && request.resource.data.get('permitBase64', '').size() < 450000;
+      // Kamuya açık alanlarda (sahibi yok) öneriyi admin okur ve onaylar
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || myVenueRank(bizId) >= 2 || isAdmin());
+      allow update: if signedIn() && (myVenueRank(bizId) >= 2 || isAdmin())
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'rejectReason', 'decidedAt', 'eventId']);
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Noct fırsatı kayıtları (kişi başı gecede bir: belge kimliği = fırsat_kişi_gece)
+    match /businesses/{bizId}/perkClaims/{claimId} {
+      allow get: if signedIn() && (resource == null || resource.data.userId == request.auth.uid || myVenueRank(bizId) >= 1);
+      allow list: if signedIn() && myVenueRank(bizId) >= 1;
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.userId == request.auth.uid
+        && claimId == request.resource.data.perkId + '_' + request.auth.uid + '_' + request.resource.data.night
+        && request.resource.data.status == 'active'
+        && request.resource.data.keys().hasOnly(['id', 'venueId', 'venueName', 'perkId', 'perkTitle', 'userId', 'username', 'night', 'createdAt', 'status']);
+      allow update: if signedIn() && myVenueRank(bizId) >= 1
+        && resource.data.status == 'active'
+        && request.resource.data.status == 'redeemed'
+        && request.resource.data.redeemedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'redeemedAt', 'redeemedBy']);
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid && resource.data.status == 'active';
+    }
+
+    match /businesses/{bizId}/posters/{eventId} {
+      allow read: if true;
+      allow create, update: if signedIn() && (myVenueRank(bizId) >= 2 || isAdmin())
+        && request.resource.data.keys().hasOnly(['img'])
+        && request.resource.data.img.size() < 300000;
+      allow delete: if signedIn() && (myVenueRank(bizId) >= 2 || isAdmin());
+    }
+
+    // MEKÂN FOTOĞRAFLARI: herkes görür, müdür ve sahip ekler / siler
+    match /businesses/{bizId}/photos/{photoId} {
+      allow read: if true;
+      allow create: if signedIn() && myVenueRank(bizId) >= 3
+        && request.resource.data.keys().hasOnly(['id', 'imageBase64', 'createdAt'])
+        && request.resource.data.imageBase64.size() < 300000;
+      allow delete: if signedIn() && myVenueRank(bizId) >= 3;
+    }
+
+    // REZERVASYONLAR: businesses/{mekân}/reservations/{id}
+    // Kullanıcı kendi talebini görür / iptal eder; mekân ekibi (personel dahil) görür ve yanıtlar.
+    // Ödeme alanlarını (depositAmount, paymentStatus) uygulama YAZAMAZ — Aşama 2'de sunucu yazacak
+    match /businesses/{bizId}/reservations/{resId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid
+        || request.auth.uid in resource.data.get('guestIds', [])
+        || myVenueRank(bizId) >= 1);
+
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.venueId == bizId
+        && request.resource.data.id == resId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['id', 'userId', 'username', 'venueId', 'venueName', 'ownerId',
+                                                 'date', 'partySize', 'note', 'status', 'eventId', 'eventTitle', 'createdAt',
+                                                 'contactName', 'contactPhone'])
+        && request.resource.data.partySize >= 1 && request.resource.data.partySize <= 30
+        && request.resource.data.note.size() <= 300
+        && request.resource.data.contactName.size() >= 2 && request.resource.data.contactName.size() <= 60
+        && request.resource.data.contactPhone.size() >= 10 && request.resource.data.contactPhone.size() <= 16
+        && request.resource.data.date > request.time
+        // Mekân genel rezervasyon alıyorsa VEYA bu etkinlik rezervasyona açıksa
+        && (get(/databases/$(database)/documents/businesses/$(bizId)).data.get('details', {}).get('acceptsReservations', false) == true
+            || request.resource.data.get('eventId', '') in get(/databases/$(database)/documents/businesses/$(bizId)).data.get('reservableEventIds', []));
+
+      // Sohbet özeti: yazan kendisi, hangi taraftan yazdığı doğru
+      function chatMetaOk(fromVenue) {
+        return !changed().hasAny(['lastFromVenue', 'lastSenderId', 'lastPreview', 'lastMessageAt', 'lastSenderName'])
+          || (request.resource.data.lastFromVenue == fromVenue && request.resource.data.lastSenderId == request.auth.uid
+              && request.resource.data.lastPreview.size() <= 100 && request.resource.data.get('lastSenderName', '').size() <= 40);
+      }
+      allow update: if signedIn() && (
+        // Rezervasyonu yapan: iptal, arkadaş ekle/çıkar, sohbet özeti
+        (resource.data.userId == request.auth.uid
+          && changed().hasOnly(['status', 'guestIds', 'lastMessageAt', 'lastSenderId', 'lastPreview', 'lastFromVenue', 'lastSenderName'])
+          && (!changed().hasAny(['status']) || (request.resource.data.status == 'cancelled' && resource.data.status in ['pending', 'accepted']))
+          && (!changed().hasAny(['guestIds']) || (request.resource.data.guestIds is list
+                && request.resource.data.guestIds.size() <= 29
+                && request.resource.data.guestIds.size() < request.resource.data.partySize
+                && !(request.auth.uid in request.resource.data.guestIds)
+                // Sadece arkadaşlar eklenebilir
+                && request.resource.data.guestIds.toSet().difference(resource.data.get('guestIds', []).toSet())
+                     .hasOnly(get(/databases/$(database)/documents/social/$(request.auth.uid)).data.get('friends', []))))
+          && chatMetaOk(false))
+        // Eklenen arkadaş: sohbet özeti ya da kendini çıkarma
+        || (request.auth.uid in resource.data.get('guestIds', [])
+          && changed().hasOnly(['guestIds', 'lastMessageAt', 'lastSenderId', 'lastPreview', 'lastFromVenue', 'lastSenderName'])
+          && (!changed().hasAny(['guestIds'])
+              || request.resource.data.guestIds.toSet() == resource.data.guestIds.toSet().difference([request.auth.uid].toSet()))
+          && chatMetaOk(false))
+        // Mekân ekibi: kabul / ret / iptal + sohbet özeti (kullanıcının iletişim bilgisini değiştiremez)
+        || (myVenueRank(bizId) >= 1
+          && changed().hasOnly(['status', 'ownerNote', 'lastMessageAt', 'lastSenderId', 'lastPreview', 'lastFromVenue', 'lastSenderName'])
+          && (!changed().hasAny(['status']) || request.resource.data.status in ['accepted', 'declined', 'cancelled'])
+          && request.resource.data.get('ownerNote', '').size() <= 300
+          && chatMetaOk(true))
+      );
+
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+
+      // REZERVASYON SOHBETİ: misafir ile mekân ekibi (rezervasyon saatinden 2 gün sonrasına kadar yazılabilir)
+      match /messages/{msgId} {
+        function res() { return get(/databases/$(database)/documents/businesses/$(bizId)/reservations/$(resId)).data; }
+        allow read: if signedIn() && (res().userId == request.auth.uid
+          || request.auth.uid in res().get('guestIds', []) || myVenueRank(bizId) >= 1);
+        allow create: if signedIn() && notBanned()
+          && request.resource.data.id == msgId
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['id', 'senderId', 'text', 'timestamp', 'fromVenue', 'kind', 'senderName'])
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+          && request.resource.data.get('senderName', '').size() <= 60
+          && res().date > request.time - duration.value(2, 'd')
+          && (
+            // Misafir: sadece yazı ya da kendi iptali
+            (res().userId == request.auth.uid && request.resource.data.fromVenue == false
+              && (request.resource.data.get('kind', 'text') == 'text'
+                  || (request.resource.data.kind == 'status' && request.resource.data.text == 'cancelled')))
+            // Birlikte gelen arkadaş: sadece yazı
+            || (request.auth.uid in res().get('guestIds', []) && request.resource.data.fromVenue == false
+              && request.resource.data.get('kind', 'text') == 'text')
+            // Mekân ekibi
+            || (myVenueRank(bizId) >= 1 && request.resource.data.fromVenue == true
+              && (request.resource.data.get('kind', 'text') == 'text'
+                  || (request.resource.data.kind == 'status' && request.resource.data.text in ['accepted', 'declined', 'cancelled'])))
+          );
+        allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    // Kullanıcı tüm mekânlardaki KENDİ rezervasyonlarını tek listede görebilsin (koleksiyon grubu sorgusu)
+    match /{path=**}/reservations/{resId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid
+        || request.auth.uid in resource.data.get('guestIds', []));
+    }
+
+    // ---------------------------------------------------------------
+    // MOMENTS
+    // ---------------------------------------------------------------
+    // AKIŞ: "live" sadece o an mekânda check-in yapmış kişi, "venue" mekân ekibi paylaşabilir. 24 saat görünür.
+    match /moments/{momentId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.userId == request.auth.uid
+        && (
+          (request.resource.data.id == momentId
+            && request.resource.data.keys().hasOnly(['id', 'userId', 'username', 'venueId', 'venueName', 'timestamp',
+                                                     'thumbBase64', 'caption', 'kind', 'eventTitle'])
+            && request.resource.data.thumbBase64.size() < 60000
+            && request.resource.data.get('caption', '').size() <= 200
+            && request.resource.data.timestamp > request.time - duration.value(10, 'm')
+            && request.resource.data.timestamp < request.time + duration.value(10, 'm')
+            && ((request.resource.data.kind == 'live'
+                  && get(/databases/$(database)/documents/presence/$(request.auth.uid)).data.get('currentVenueId', '') == request.resource.data.venueId)
+                || (request.resource.data.kind == 'venue' && myVenueRank(request.resource.data.venueId) >= 2)))
+        );
+      // Sahibi, admin ya da mekânın müdürü / sahibi silebilir
+      allow delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin() || myVenueRank(resource.data.venueId) >= 3);
+
+      // Tam boy fotoğraf
+      match /full/{docId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && docId == 'img'
+          && get(/databases/$(database)/documents/moments/$(momentId)).data.userId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['img'])
+          && request.resource.data.img.size() < 300000;
+        allow delete: if signedIn()
+          && (get(/databases/$(database)/documents/moments/$(momentId)).data.userId == request.auth.uid
+              || isAdmin()
+              || myVenueRank(get(/databases/$(database)/documents/moments/$(momentId)).data.venueId) >= 3);
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // KALPLER (sadece gönderen ve alan okuyabilir)
+    // ---------------------------------------------------------------
+    match /likes/{likeId} {
+      allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create, update: if signedIn() && notBanned() && request.resource.data.from == request.auth.uid
+        && notBlockedBetween(request.resource.data.from, request.resource.data.to);
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
+    // ---------------------------------------------------------------
+    // EŞLEŞMELER
+    // ---------------------------------------------------------------
+    match /matches/{matchId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+
+      // Eşleşme ancak iki taraf da birbirine kalp attıysa oluşturulabilir
+      allow create: if signedIn()
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.participants.size() == 2
+        // Katılımcılar tam olarak birbirini beğenen iki kişi olmalı
+        && request.resource.data.participants.toSet() == [request.resource.data.user1Id, request.resource.data.user2Id].toSet()
+        && exists(/databases/$(database)/documents/likes/$(request.resource.data.user1Id + '_' + request.resource.data.user2Id))
+        && exists(/databases/$(database)/documents/likes/$(request.resource.data.user2Id + '_' + request.resource.data.user1Id));
+
+      allow delete: if signedIn() && request.auth.uid in resource.data.participants;
+
+      // Herkes sadece KENDİ tek mesajını, bir kez yazabilir
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants
+        && (
+          (request.auth.uid == resource.data.user1Id
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['user1Message'])
+            && !('user1Message' in resource.data))
+          ||
+          (request.auth.uid == resource.data.user2Id
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['user2Message'])
+            && !('user2Message' in resource.data))
+        );
+    }
+
+    // ---------------------------------------------------------------
+    // PLANLAR
+    // Planı sadece kuran, katılımcılar, davetliler ve görebilecekler listesindekiler (visibleTo) okur.
+    // visibleTo: kuran + kuranın arkadaşları + davetliler ("sadece davetliler" planında: kuran + davetliler).
+    // ---------------------------------------------------------------
+    match /plans/{planId} {
+      function myFriends() { return get(/databases/$(database)/documents/social/$(request.auth.uid)).data.get('friends', []); }
+      function addedTo(field) { return request.resource.data.get(field, []).toSet().difference(resource.data.get(field, []).toSet()); }
+      function removedFrom(field) { return resource.data.get(field, []).toSet().difference(request.resource.data.get(field, []).toSet()); }
+      allow read: if signedIn() && (request.auth.uid == resource.data.userId
+        || request.auth.uid in resource.data.attendees
+        || request.auth.uid in resource.data.get('invited', [])
+        // (en sonda: eski planlarda bu alan yok)
+        || request.auth.uid in resource.data.visibleTo);
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.attendees == [request.auth.uid]
+        && request.resource.data.get('invited', []).toSet().hasOnly(myFriends())
+        && request.resource.data.get('visibleTo', []).toSet()
+             .hasOnly(myFriends().toSet().union(request.resource.data.get('invited', []).toSet()).union([request.auth.uid].toSet()));
+      allow update: if signedIn() && (
+        // Katıl / ayrıl: sadece kendini ekler ya da çıkarır. Katılmak için planı görebilmek gerekir; engelliysen katılamazsın.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendees'])
+          && onlyMyUidChanged('attendees')
+          && (nothingAdded('attendees')
+              || ((request.auth.uid in resource.data.get('visibleTo', []) || request.auth.uid in resource.data.get('invited', []))
+                  && notBanned() && notBlockedBetween(request.auth.uid, resource.data.userId))))
+        // Katılımcılar kendi arkadaşlarını davet edebilir; davet edilen planı görebilir (davet listesinden kimse silinemez)
+        || (request.auth.uid in resource.data.attendees
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'visibleTo'])
+          && removedFrom('invited').size() == 0 && removedFrom('visibleTo').size() == 0
+          && addedTo('invited').hasOnly(myFriends())
+          && addedTo('visibleTo').hasOnly(addedTo('invited')))
+        // Ekip / davetliler oy verir: sadece kendi oyunu, sadece listedeki mekâna
+        || ((request.auth.uid in resource.data.attendees || request.auth.uid in resource.data.get('invited', []))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+          && request.resource.data.get('votes', {}).diff(resource.data.get('votes', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.get('votes', {}))
+              || request.resource.data.votes[request.auth.uid] in resource.data.get('options', [])))
+        // Ekip oylamaya mekân önerir (silemez, en fazla 5)
+        || (request.auth.uid in resource.data.attendees
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['options'])
+          && resource.data.get('options', []).size() >= 2
+          && request.resource.data.options.hasAll(resource.data.get('options', []))
+          && request.resource.data.options.size() <= 5)
+        // Katılımcı mesaj atınca planın "son mesaj" bilgisini günceller (sadece kendi adına)
+        || (request.auth.uid in resource.data.attendees
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt', 'lastPreview', 'lastSenderId', 'lastSenderName'])
+          && request.resource.data.lastSenderId == request.auth.uid
+          && request.resource.data.get('lastPreview', '').size() <= 120)
+        // Planı kuran kişi detayları değiştirebilir ve oylamayı kapatır
+        || (resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invited', 'note', 'date', 'eventId', 'eventTitle', 'onlyInvited', 'options', 'votes', 'venueId', 'venueName']))
+      );
+      // Kuran kişi ya da plandaki son kişi (herkes vazgeçtiyse plan kalkar)
+      allow delete: if signedIn() && (resource.data.userId == request.auth.uid || resource.data.attendees == [request.auth.uid]);
+
+      match /messages/{msgId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/plans/$(planId)).data.attendees;
+        allow create: if signedIn() && notBanned()
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text.size() <= 1000
+          && request.auth.uid in get(/databases/$(database)/documents/plans/$(planId)).data.attendees;
+        allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // ARKADAŞ SOHBETLERİ (chat id = "uid1_uid2")
+    // ---------------------------------------------------------------
+    // Sohbet özeti: son mesaj bilgisi ve kimin nereye kadar okuduğu
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if signedIn()
+        && request.auth.uid in chatId.split('_')
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.keys().hasOnly(['participants', 'lastMessageAt', 'lastSenderId', 'lastPreview', 'lastRead', 'clearedAt', 'endedAt', 'muted'])
+        && (!('endedAt' in request.resource.data) || request.resource.data.endedAt == request.time);
+
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'lastMessageAt', 'lastSenderId', 'lastPreview', 'lastRead', 'clearedAt', 'endedAt', 'muted'])
+        // Sessize alma: herkes sadece kendi işaretini değiştirir
+        && request.resource.data.get('muted', {}).diff(resource.data.get('muted', {})).affectedKeys().hasOnly([request.auth.uid])
+        // Arkadaşlık bitince: iki taraf için de "buraya kadar" işareti (sadece şu anki zaman yazılabilir)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['endedAt']) || request.resource.data.endedAt == request.time)
+        && request.resource.data.participants.toSet() == resource.data.participants.toSet()
+        // "Sohbeti sil" sadece kendi işaretini değiştirebilir
+        && request.resource.data.get('clearedAt', {}).diff(resource.data.get('clearedAt', {})).affectedKeys().hasOnly([request.auth.uid]);
+    }
+
+    match /chats/{chatId}/messages/{msgId} {
+      allow read: if signedIn() && request.auth.uid in chatId.split('_');
+      allow create: if signedIn() && notBanned()
+        && request.auth.uid in chatId.split('_')
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.text.size() <= 2000
+        // Sadece arkadaşlar mesajlaşabilir
+        && (chatId.split('_')[0] == request.auth.uid || request.auth.uid in get(/databases/$(database)/documents/social/$(chatId.split('_')[0])).data.get('friends', []))
+        && (chatId.split('_')[1] == request.auth.uid || request.auth.uid in get(/databases/$(database)/documents/social/$(chatId.split('_')[1])).data.get('friends', []))
+        && notBlockedBetween(chatId.split('_')[0], chatId.split('_')[1])
+        && request.resource.data.get('imageBase64', '').size() < 300000;
+
+      // Alıcı "tek seferlik" fotoğrafı açınca işaretler ve fotoğraf sunucudan silinir
+      allow update: if signedIn()
+        && request.auth.uid in chatId.split('_')
+        && resource.data.senderId != request.auth.uid
+        && resource.data.get('viewOnce', false) == true
+        && !('viewedAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedAt', 'imageBase64'])
+        && !('imageBase64' in request.resource.data);
+
+      allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------
+    // ADMIN LİSTESİ: herkes sadece kendisinin admin olup olmadığını okuyabilir
+    // ---------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ---------------------------------------------------------------
+    // ESKİ REZERVASYONLAR (önceki sürüm): sadece sahibi silebilir
+    // ---------------------------------------------------------------
+    match /reservations/{resId} {
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------
+    // ŞİKÂYETLER: herkes yazabilir, sadece admin okur ve kapatır
+    // ---------------------------------------------------------------
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['reporterId', 'targetUserId', 'reason', 'details', 'status', 'createdAt', 'messageText', 'messageId', 'chatId'])
+        && request.resource.data.reason.size() <= 60
+        && request.resource.data.get('details', '').size() <= 500
+        && request.resource.data.get('messageText', '').size() <= 500;
+      allow read: if isAdmin();
+      allow update: if isAdmin() && changed().hasOnly(['status']);
+    }
+
+    // ---------------------------------------------------------------
+    // MEKÂN BAŞVURULARI: kullanıcı başvurur, admin onaylar / reddeder
+    // ---------------------------------------------------------------
+    match /venueClaims/{claimId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.id == claimId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role in ['owner', 'manager', 'events', 'staff']
+        && request.resource.data.keys().hasOnly(['id', 'userId', 'username', 'fullName', 'phone', 'role', 'note',
+                                                 'venueId', 'venueName', 'venueAddress', 'venueType', 'lat', 'lon',
+                                                 'uniqueMapId', 'status', 'createdAt', 'docCount', 'reservationMode'])
+        && request.resource.data.get('reservationMode', 'off') in ['off', 'optional', 'required']
+        && request.resource.data.get('docCount', 0) >= 1
+        && request.resource.data.fullName.size() >= 2 && request.resource.data.fullName.size() <= 60
+        && request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 16
+        && request.resource.data.note.size() <= 500
+        && request.resource.data.venueName.size() >= 1 && request.resource.data.venueName.size() <= 100;
+      // Admin karar verir; başvuran sadece "ek belgeleri yükledim" der
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid && resource.data.status == 'pending'
+            && changed().hasOnly(['needsDocs', 'docCount'])
+            && request.resource.data.needsDocs == false
+            && request.resource.data.get('docCount', 0) > resource.data.get('docCount', 0));
+      allow delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // BAŞVURU BELGELERİ (vergi levhası, ruhsat…): sadece başvuran ve Noct ekibi görür
+    match /venueClaims/{claimId}/docs/{docId} {
+      allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/venueClaims/$(claimId)).data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && getAfter(/databases/$(database)/documents/venueClaims/$(claimId)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/venueClaims/$(claimId)).data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['img', 'type', 'page', 'createdAt'])
+        && request.resource.data.img is string && request.resource.data.img.size() < 900000
+        && request.resource.data.type in ['tax', 'license', 'registry', 'authorization', 'other'];
+      allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/venueClaims/$(claimId)).data.userId == request.auth.uid);
+    }
+
+    // MEKÂN ADRES DEĞİŞİKLİĞİ: sahip / müdür ister, Noct ekibi kanıt belgesine bakıp onaylar
+    match /venueChanges/{rid} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.id == rid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.kind == 'address'
+        && myVenueRank(request.resource.data.bizId) >= 3
+        && request.resource.data.keys().hasOnly(['id', 'kind', 'bizId', 'venueName', 'userId', 'username', 'oldAddress', 'newAddress',
+                                                 'lat', 'lon', 'note', 'status', 'docCount', 'createdAt'])
+        && request.resource.data.docCount >= 1
+        && request.resource.data.newAddress.size() >= 5 && request.resource.data.newAddress.size() <= 200
+        && request.resource.data.note.size() <= 500;
+      allow update: if isAdmin();
+      allow delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+    match /venueChanges/{rid}/docs/{docId} {
+      allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/venueChanges/$(rid)).data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && getAfter(/databases/$(database)/documents/venueChanges/$(rid)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/venueChanges/$(rid)).data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['img', 'type', 'page', 'createdAt'])
+        && request.resource.data.img is string && request.resource.data.img.size() < 900000;
+      allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/venueChanges/$(rid)).data.userId == request.auth.uid);
+    }
+
+    // NOCT EKİBİYLE MESAJLAŞMA: sadece kişi ve Noct ekibi
+    match /support/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['uid', 'username', 'lastAt', 'lastFrom', 'lastText', 'unreadAdmin', 'unreadUser'])
+            && request.resource.data.get('unreadUser', 0) == 0
+            && request.resource.data.get('lastFrom', 'user') == 'user');
+      // Kişi: kendi mesajını özetler ya da "okudum" der (ekibin yazdıklarını değiştiremez)
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['uid', 'username', 'lastAt', 'lastFrom', 'lastText', 'unreadAdmin', 'unreadUser'])
+            && (request.resource.data.get('unreadUser', 0) == 0 || !changed().hasAny(['unreadUser']))
+            && (request.resource.data.get('lastFrom', '') == 'user' || !changed().hasAny(['lastFrom', 'lastText'])));
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      match /messages/{mid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create: if (isAdmin() && request.resource.data.from == 'noct')
+          || (signedIn() && request.auth.uid == uid && notBanned()
+              && request.resource.data.from == 'user'
+              && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt'])
+              && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000);
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // ASKIYA ALINAN HESAPLAR: kişi sadece kendi durumunu okur, admin yönetir
+    // ---------------------------------------------------------------
+    match /banned/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, write: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------
+    // SERİLER (turne, festival, parti serisi): sanatçı / organizatör oluşturur, mekân kendi durağını onaylar
+    // ---------------------------------------------------------------
+    match /series/{sid} {
+      allow read: if true;
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'draft'
+        && canRunCreator(request.resource.data.ownerCreatorId, 'series')
+        && request.resource.data.get('poster', '').size() < 400000;
+      allow update: if signedIn() && (
+        (canRunCreator(resource.data.ownerCreatorId, 'series')
+          && request.resource.data.ownerCreatorId == resource.data.ownerCreatorId
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.status in ['draft', 'published']
+          && request.resource.data.get('poster', '').size() < 400000)
+        || isAdmin()
+      );
+      allow delete: if signedIn() && (canRunCreator(resource.data.ownerCreatorId, 'series') || isAdmin());
+
+      match /stops/{st} {
+        function seriesOwner() {
+          return canRunCreator(get(/databases/$(database)/documents/series/$(sid)).data.ownerCreatorId, 'series');
+        }
+        allow read: if true;
+        allow create: if signedIn() && notBanned() && seriesOwner() && request.resource.data.status in ['pending', 'external'];
+        allow update: if signedIn() && (
+          (seriesOwner() && request.resource.data.status in ['pending', 'cancelled', 'external']
+            && request.resource.data.get('venueId', '') == resource.data.get('venueId', ''))
+          || (resource.data.get('venueId', '') != '' && myVenueRank(resource.data.venueId) >= 2
+            && changed().hasOnly(['status', 'eventId', 'decidedAt'])
+            && request.resource.data.status in ['confirmed', 'declined', 'removed'])
+          || isAdmin()
+        );
+        allow delete: if signedIn() && (seriesOwner() || isAdmin());
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // MARKALAR: profili admin açar ve doğrular; yöneticiler sadece açıklama / linkleri düzenler
+    // ---------------------------------------------------------------
+    match /brands/{bid} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn() && request.auth.uid in resource.data.get('managerIds', [])
+        && changed().hasOnly(['about', 'website', 'instagram', 'tagline', 'cover', 'logoBg', 'logoShape', 'changeRequest'])
+        && request.resource.data.get('logoShape', 'round') in ['round', 'wide']
+        && request.resource.data.get('logoBg', 'light') in ['light', 'dark']
+        && (!('changeRequest' in request.resource.data) || request.resource.data.changeRequest == null
+            || (request.resource.data.changeRequest.keys().hasOnly(['logo', 'sector', 'by', 'at'])
+                && request.resource.data.changeRequest.get('logo', '').size() <= 170000))
+        && request.resource.data.get('about', '').size() <= 600
+        && request.resource.data.get('tagline', '').size() <= 80
+        && request.resource.data.get('cover', '').size() <= 400000);
+    }
+    // Marka başvuruları: kullanıcı kendi başvurusunu açar ve görür; karar admin'in
+    match /brandApplications/{aid} {
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['userId', 'username', 'name', 'website', 'instagram', 'sector', 'note', 'status', 'createdAt', 'own', 'creatorId',
+                                                 'logo', 'logoBg', 'logoShape', 'tagline', 'about', 'cover', 'role', 'contact'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.get('note', '').size() <= 600
+        && request.resource.data.get('logo', '').size() <= 170000
+        && request.resource.data.get('cover', '').size() <= 400000
+        && request.resource.data.get('about', '').size() <= 600
+        && request.resource.data.get('tagline', '').size() <= 80;
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+    // Profilde öne çıkan 2 damga: a~<sanatçı> / v~<mekân>. Herkes okur; sahibi / yetkili ekip / menajer yazar.
+    match /brandPins/{pid} {
+      allow read: if true;
+      allow write: if signedIn() && (isAdmin()
+        || (pid.matches('^v~.*') && myVenueRank(pid.split('~')[1]) >= 3)
+        || (pid.matches('^a~.*') && canRunCreator(pid.split('~')[1], 'brands')))
+        && (request.method == 'delete' || (request.resource.data.keys().hasOnly(['links', 'updatedAt'])
+            && request.resource.data.links is list && request.resource.data.links.size() <= 2));
+    }
+    // Marka bağlantıları: talep / onay / bitirme SUNUCUDA (Worker) yapılır; uygulama yazamaz.
+    // Aktif olanı herkes görür; bekleyen, reddedilen ve bitenleri sadece iki taraf ve admin görür.
+    match /brandLinks/{lid} {
+      allow read: if resource.data.status in ['active', 'expired']
+        || (signedIn() && request.auth.uid in resource.data.partyIds)
+        || isAdmin();
+      allow write: if isAdmin();
+      // Denetim kaydı: silinmez, değiştirilmez
+      match /log/{x} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid in get(/databases/$(database)/documents/brandLinks/$(lid)).data.get('partyIds', []));
+        allow create: if isAdmin();
+        allow update, delete: if false;
+      }
+    }
+    // Marka istatistikleri: sadece toplam sayılar (damga açılma / marka sayfası ziyareti), her yazımda +1
+    match /brandStats/{sid} {
+      allow read: if isAdmin()
+        || (signedIn() && sid.matches('^b_.*')
+            && request.auth.uid in get(/databases/$(database)/documents/brands/$(sid.split('_')[1])).data.get('managerIds', []))
+        || (signedIn() && !sid.matches('^b_.*')
+            && request.auth.uid in get(/databases/$(database)/documents/brandLinks/$(sid)).data.get('partyIds', []));
+      // Sadece sunucu (worker) yazar: kişi başına günde bir kez
+    }
+    // Ülke kuralları vb. (config/brandRules): herkes okur, admin yazar
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Bunların dışındaki her şey kapalı.
+  }
+}
