@@ -49,13 +49,22 @@ extension NoctManager {
         }
     }
 
-    func startSafeNight(to friends: [String], until: Date) {
-        guard let u = currentUser, let ref = safetyRef, !friends.isEmpty else { return }
+    /// Güvenli geceyi başlatır. Kayıt SUNUCUYA ulaşmadan "açık" gösterilmez ve arkadaşlara mesaj gitmez.
+    /// Başarısızlıkta kullanıcıya gösterilecek hata metnini döner (nil = başarılı).
+    @discardableResult
+    func startSafeNight(to friends: [String], until: Date) async -> String? {
+        guard let u = currentUser, let ref = safetyRef, !friends.isEmpty else {
+            return String(localized: "Pick at least one friend.")
+        }
         trustedFriends = friends
         var s = SafetyShare(userId: u.id, username: u.username, to: friends, startedAt: Date(), until: until, active: true)
         if let loc = userLocation { s.lat = loc.coordinate.latitude; s.lon = loc.coordinate.longitude; s.at = Date() }
         s.venueName = currentVenueId.flatMap { v in activeHotspots.first { $0.id == v }?.name }
-        try? ref.setData(from: s)
+        do {
+            try await Self.writeConfirmed(ref, s, timeout: 15)
+        } catch {
+            return String(localized: "Safe night couldn't start. Your friends were not notified. Check your connection and try again.")
+        }
         mySafety = s
         setSafetyBackgroundLocation(true)
         lastSafetyPush = Date()
@@ -66,8 +75,28 @@ extension NoctManager {
         c.body = String(localized: "Tap \"I'm home\" so your friends know you made it.")
         c.sound = .default
         let t = max(60, until.addingTimeInterval(-1800).timeIntervalSinceNow)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "noct.safety", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: t, repeats: false)))
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "noct.safety", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: t, repeats: false)))
         HapticManager.shared.simpleSuccess()
+        return nil
+    }
+
+    /// Yazımı yapar ve sunucunun onayını bekler. Çevrimdışıyken Firestore yazımı yerelde bekletir ve
+    /// tamamlanma hiç gelmeyebilir; bu yüzden süre dolunca hata sayılır ve bekleyen yazım geri alınır.
+    private static func writeConfirmed(_ ref: DocumentReference, _ s: SafetyShare, timeout: TimeInterval) async throws {
+        let data = try Firestore.Encoder().encode(s)
+        try await withThrowingTaskGroup(of: Void.self) { g in
+            g.addTask { try await ref.setData(data) }
+            g.addTask {
+                try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                throw URLError(.timedOut)
+            }
+            defer { g.cancelAll() }
+            do { try await g.next() } catch {
+                // Sunucuya ulaşmayan kayıt sonradan sessizce "açık" olmasın
+                ref.updateData(["active": false]) { _ in }
+                throw error
+            }
+        }
     }
 
     func endSafeNight(home: Bool) {
@@ -161,6 +190,8 @@ struct SafetySheet: View {
     @State private var helpSent: Int?
     @State private var confirmHelp = false
     @State private var helpTo: Set<String> = []
+    @State private var starting = false
+    @State private var startError: String?
 
     private var untilDate: Date {
         let cal = Calendar.current
@@ -231,10 +262,25 @@ struct SafetySheet: View {
                     }.buttonStyle(.plain)
                 }
             }
-            Button(action: { manager.startSafeNight(to: Array(picked), until: untilDate) }) {
-                Label("Start safe night", systemImage: "shield.fill").bold().frame(maxWidth: .infinity).frame(height: 50)
-                    .background(TonightStyle.grad, in: RoundedRectangle(cornerRadius: 16)).foregroundColor(.white)
-            }.buttonStyle(.plain).disabled(picked.isEmpty).opacity(picked.isEmpty ? 0.5 : 1)
+            Button(action: {
+                starting = true; startError = nil
+                Task {
+                    startError = await manager.startSafeNight(to: Array(picked), until: untilDate)
+                    if startError != nil { HapticManager.shared.error() }
+                    starting = false
+                }
+            }) {
+                Group {
+                    if starting { ProgressView().tint(.white) }
+                    else { Label(startError == nil ? "Start safe night" : "Try again", systemImage: "shield.fill").bold() }
+                }
+                .frame(maxWidth: .infinity).frame(height: 50)
+                .background(TonightStyle.grad, in: RoundedRectangle(cornerRadius: 16)).foregroundColor(.white)
+            }.buttonStyle(.plain).disabled(picked.isEmpty || starting).opacity(picked.isEmpty ? 0.5 : 1)
+            if let e = startError {
+                Label(e, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundColor(.red)
+            }
             Text("Your location keeps updating even when Noct is closed, every couple of minutes. You see a blue location sign at the top while it runs. It stops when you tap “I'm home” or at the time you pick.")
                 .font(.caption2).foregroundColor(NoctTheme.secondaryText)
         }

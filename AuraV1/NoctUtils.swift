@@ -5,6 +5,7 @@ import UIKit
 class HapticManager {
     static let shared = HapticManager()
     func simpleSuccess() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
     func lightImpact() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     func mediumImpact() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     func heavyImpact() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
