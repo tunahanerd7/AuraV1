@@ -1,0 +1,20 @@
+# Noct bildirim / sunucu worker'ı (Cloudflare)
+# Yayına alma: npm run worker:deploy   ·   Gizli değişkenler: npx wrangler secret put <AD>
+# DİKKAT: Buradaki bağlamalar ve zamanlayıcılar panelde olanların YERİNE geçer.
+name = "noct-push"
+main = "NoctPushServer/worker.js"
+compatibility_date = "2026-11-13"
+workers_dev = true
+
+# Saatte bir: temizlik, mekân dizini; gece 03:00 (TR): canlılık seviyeleri
+[triggers]
+crons = ["0 * * * *"]
+
+# OpenStreetMap yer önbelleği
+[[kv_namespaces]]
+binding = "PLACES"
+id = "9cbc9ff0dd804d5e83d7daf3d3746aa9"
+
+# Gizli değişkenler (dosyaya YAZILMAZ, panelde / wrangler secret ile):
+#   FIREBASE_SERVICE_ACCOUNT  — Firebase servis hesabı JSON'u (zaten tanımlı)
+#   CONTACT_PEPPER            — rehber eşleştirme HMAC anahtarı (yeni)

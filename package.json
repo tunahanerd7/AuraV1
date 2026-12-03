@@ -1,0 +1,16 @@
+{
+  "name": "noct-ops",
+  "private": true,
+  "description": "Noct yayına alma araçları (worker + Firestore kuralları)",
+  "scripts": {
+    "worker:dry": "wrangler deploy --dry-run --outdir .wrangler/dry",
+    "worker:deploy": "wrangler deploy",
+    "worker:logs": "wrangler tail noct-push",
+    "rules:check": "firebase deploy --only firestore:rules --dry-run",
+    "rules:deploy": "firebase deploy --only firestore:rules"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.0.0",
+    "wrangler": "^4.0.0"
+  }
+}
